@@ -62,6 +62,39 @@ test('sites run in parallel', async () => {
   assert.deepEqual(out.map((r) => r.platform), ['a', 'b']);
 });
 
+test('concurrency: at most N sites at once; results stay in site order and progress events keep their shape', async () => {
+  let inFlight = 0;
+  let most = 0;
+  const started = [];
+  // Earlier sites take longer, so finishing order differs from site order.
+  const delays = { a: 90, b: 60, c: 30, d: 10, e: 5 };
+  const mk = (id) => ({
+    id, domFallback: null,
+    search: async () => {
+      started.push(id);
+      most = Math.max(most, ++inFlight);
+      await sleep(delays[id]);
+      inFlight--;
+      return [row(`${id} dal`)];
+    },
+  });
+  const sites = Object.fromEntries(Object.keys(delays).map((id) => [id, mk(id)]));
+  const { events, onProgress } = collect();
+  const out = await runSearch({ sites: Object.keys(delays), queries: ['q'], pool: fakePool(), onProgress, sitesImpl: sites, concurrency: 2 });
+  assert.equal(most, 2, 'never more than 2 sites at once');
+  assert.deepEqual(out.map((r) => r.platform), ['a', 'b', 'c', 'd', 'e'], 'results in site order');
+  assert.deepEqual(out.map((r) => r.resultsByQuery.q[0].name), ['a dal', 'b dal', 'c dal', 'd dal', 'e dal']);
+  assert.deepEqual(started.slice(0, 2), ['a', 'b'], 'sites start in their order');
+  for (const id of Object.keys(delays)) {
+    const mine = events.filter((e) => e.site === id).map((e) => e.type);
+    assert.deepEqual(mine, ['site-start', 'query', 'site-done'], `events for ${id}`);
+  }
+  // Without a limit every site starts at once (today's behaviour).
+  most = 0;
+  await runSearch({ sites: Object.keys(delays), queries: ['q'], pool: fakePool(), sitesImpl: sites });
+  assert.equal(most, 5);
+});
+
 test('progress query events carry 1-based index and total', async () => {
   const sites = { a: { id: 'a', domFallback: null, search: async () => [row()] } };
   const { events, onProgress } = collect();
@@ -187,4 +220,47 @@ test('circuit breaker: an unserviceable location stops the site without retry st
   assert.equal(calls, 1, 'unserviceable is not retried and skips the DOM fallback');
   assert.equal(r.errorKind, 'unserviceable');
   assert.equal(r.failures.length, 2);
+});
+
+test('retryBlocked: false (sweep jobs): a block is final, with no wait, reload, retry or DOM fallback; the limiter still rests the site', async () => {
+  let calls = 0;
+  const sites = {
+    a: { id: 'a', domFallback: 'a', search: async () => { calls++; throw new SiteError('blocked', 'a: rate limited (statusCode 429 in body)', { retryAfterMs: 30000 }); } },
+  };
+  const extractors = { a: { searchUrl: () => { throw new Error('the DOM fallback must not run after a block'); } } };
+  const pool = fakePool();
+  const { events, onProgress } = collect();
+  const rested = [];
+  const limiter = { acquire: async () => {}, penalize: (site, why) => rested.push([site, why]) };
+  const t0 = Date.now();
+  const [r] = await runSearch({ sites: ['a'], queries: ['q1', 'q2'], pool, onProgress, sitesImpl: sites, extractors, limiter, retryBlocked: false });
+  assert.ok(Date.now() - t0 < 1000, 'no 30 s wait for a retry');
+  assert.equal(calls, 1, 'one request, no retry');
+  assert.deepEqual(pool.refreshed, [], 'no page reload');
+  assert.deepEqual(events.filter((e) => e.type === 'retry' || e.type === 'fallback'), []);
+  assert.equal(r.errorKind, 'blocked');
+  assert.deepEqual(r.failures.map((f) => [f.query, f.kind]), [['q1', 'blocked'], ['q2', 'blocked']]);
+  assert.match(r.failures[1].message, /^skipped after "q1": a: rate limited/, 'the circuit breaker still skips the rest');
+  assert.deepEqual(rested, [['a', 'a: rate limited (statusCode 429 in body)']], 'the limiter rests it as before');
+
+  // A session error is still refreshed and retried once.
+  let n = 0;
+  const s2 = { a: { id: 'a', domFallback: null, search: async () => { if (++n === 1) throw new SiteError('session', 'a: 401'); return [row()]; } } };
+  const pool2 = fakePool();
+  const [r2] = await runSearch({ sites: ['a'], queries: ['q'], pool: pool2, sitesImpl: s2, retryBlocked: false });
+  assert.equal(r2.available, true);
+  assert.deepEqual(pool2.refreshed, ['a']);
+  assert.equal(n, 2);
+
+  // Every other job (no option): the block is retried once, then the DOM fallback runs, as before.
+  calls = 0;
+  const fellBack = [];
+  const ex3 = { a: { searchUrl: (q) => { fellBack.push(q); throw new Error('no page here'); } } };
+  const s3 = { a: { id: 'a', domFallback: 'a', search: async () => { calls++; throw new SiteError('blocked', 'a: 403 blocked'); } } };
+  const pool3 = fakePool();
+  const [r3] = await runSearch({ sites: ['a'], queries: ['q1', 'q2'], pool: pool3, sitesImpl: s3, extractors: ex3 });
+  assert.equal(calls, 2);
+  assert.deepEqual(pool3.refreshed, ['a']);
+  assert.deepEqual(fellBack, ['q1']);
+  assert.equal(r3.errorKind, 'blocked');
 });

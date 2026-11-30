@@ -26,6 +26,10 @@
   header nav { margin-left:auto; }
   .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   .bar .grow { flex:1 1 260px; min-width:200px; position:relative; }
+  /* The glass panels (backdrop-filter) each paint in their own layer, later ones on top:
+     lift the toolbar so the search suggestions open over "Your list", not under it.
+     Below the phone tab bar (40) and the tap tips (50). */
+  .bar { position:relative; z-index:30; }
   button { background:var(--btn); color:var(--btn-ink); border:1px solid var(--btn-border); border-radius:8px; padding:7px 14px; font-weight:600; cursor:pointer; font-size:14px; }
   button.secondary { background:var(--panel2); border-color:var(--line); color:var(--text); }
   button:disabled { opacity:.55; cursor:not-allowed; }
@@ -191,8 +195,25 @@
   .sug { position:absolute; left:0; right:0; top:100%; z-index:5; background:var(--panel2); border:1px solid var(--line); border-radius:8px; margin-top:2px; max-height:260px; overflow:auto; }
   .sug div { padding:6px 10px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
   .sug div:hover, .sug div[aria-selected=true] { background:var(--hover); } .sug small { color:var(--dim); }
+  .sug .hint { color:var(--dim); font-size:12px; font-weight:400; }
   .errors li { margin:4px 0; } .errors .kind { font-family:ui-monospace,monospace; color:var(--bad); }
   .jobs { width:100%; border-collapse:collapse; font-size:13px; } .jobs td, .jobs th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); }
+  .acthead { display:flex; justify-content:space-between; align-items:center; gap:8px; } .acthead h3 { margin:0; }
+  .actcard .btn { display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px; padding:0 16px; border-radius:22px; text-decoration:none; font-weight:700;
+                  background:var(--wash); border:1px solid var(--line-strong); color:var(--text); }
+  .actcard .btn:hover, .actcard .btn:focus-visible { background:var(--surface); border-color:var(--text); }
+  .actnow { font-size:13px; margin:8px 0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .actnow .adot2 { width:10px; height:10px; border-radius:50%; background:var(--ok); flex:none; } .actnow .adot2.run { background:var(--warn); }
+  .actrows { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  .actrows a { display:block; padding:10px 12px; border:1px solid var(--line); border-radius:12px; background:var(--panel2); color:inherit; text-decoration:none; min-height:44px; }
+  .actrows a:hover, .actrows a:focus-visible { border-color:var(--accent); }
+  .actrows .top { display:flex; align-items:center; gap:8px; } .actrows .t { font-weight:800; font-variant-numeric:tabular-nums; }
+  .actrows .r { margin-left:auto; font-weight:700; font-size:12.5px; } .actrows .r.partly, .actrows .r.failed { color:var(--warn); } .actrows .r.failed { color:var(--bad-ink); }
+  .actrows .o { font-size:12.5px; color:var(--dim); margin-top:4px; overflow-wrap:anywhere; }
+  .actlink { display:inline-flex; align-items:center; gap:6px; } .adot { width:8px; height:8px; border-radius:50%; background:var(--ok); display:inline-block; }
+  .adot.run { background:var(--warn); } .adot.bad { background:var(--bad-ink); }
+  .actcard .abadge { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; font-weight:700; background:var(--hover); white-space:nowrap; }
+  .actall { width:100%; margin-top:10px; box-sizing:border-box; } .actjobs { margin-top:10px; font-size:13px; }
   .muted { color:var(--dim); } .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
   dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:16px; width:min(440px,92vw); }
   dialog::backdrop { background:rgba(0,0,0,.6); }
@@ -228,7 +249,7 @@
     <h1 class="brand"><img src="/ui/icon.svg" alt="" width="30" height="30"><span>Jhola</span></h1>
     <span class="title" id="title"></span>
     <span class="sub" id="sub">…</span>
-    <nav style="display:flex;gap:12px;align-items:center"><span id="themetoggle"></span><a href="/guide">Guide</a><a href="/settings">Settings &amp; schedule</a></nav>
+    <nav style="display:flex;gap:12px;align-items:center"><span id="themetoggle"></span><a href="/activity" class="actlink"><span class="adot" id="actdot" aria-hidden="true"></span>Activity</a><a href="/guide">Guide</a><a href="/settings">Settings &amp; schedule</a></nav>
   </header>
 
   <div class="bar">
@@ -286,10 +307,20 @@
     <div id="dealbody"></div>
   </section>
 
-  <details class="panel" style="margin-top:12px">
-    <summary>Recent runs</summary>
-    <table class="jobs"><thead><tr><th>#</th><th>When</th><th>Trigger</th><th>Sites</th><th>Status</th></tr></thead><tbody id="jobs"></tbody></table>
-  </details>
+  <!-- Activity card (2026-11-30): the last 3 runs and what runs next; "Recent runs" became this. -->
+  <section class="panel actcard" id="actcard" aria-labelledby="acth" style="margin-top:12px">
+    <div class="acthead">
+      <h3 id="acth">Activity</h3>
+      <a class="btn secondary" href="/activity">See all <span aria-hidden="true">›</span></a>
+    </div>
+    <p class="actnow" id="actnow" aria-live="polite"><span class="muted">Loading…</span></p>
+    <ul class="actrows" id="actrows"></ul>
+    <a class="btn secondary actall" id="actall" href="/activity">See all activity</a>
+    <details class="actjobs">
+      <summary>Job table (last 10)</summary>
+      <table class="jobs"><thead><tr><th>#</th><th>When</th><th>Trigger</th><th>Sites</th><th>Status</th></tr></thead><tbody id="jobs"></tbody></table>
+    </details>
+  </section>
 </div>
 
 <dialog id="apdlg" aria-labelledby="apt">
@@ -857,7 +888,41 @@ function onProgress({ jobId, event: e }) {
   chipState.set(e.site, s); renderChips();
 }
 
+// Activity card: the last 3 runs of today and what runs next (GET /api/activity).
+const ACT_WORDS = { done: 'Done', partly: 'Partly', failed: 'Failed', skipped: 'Skipped', running: 'Running', queued: 'Waiting' };
+const actTime = (iso, tz) => iso ? new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso)) : '';
+let actTimer = null;
+async function loadActivityCard() {
+  let a;
+  try {
+    const res = await fetch('/api/activity');
+    if (!res.ok) { $('actcard').hidden = true; return; } // no history store (plain CLI serve)
+    a = await res.json();
+  } catch { return; }
+  $('actcard').hidden = false;
+  const tz = a.timezone; const n = a.now || {}; const nx = a.next || {};
+  const next = [nx.sweep && { what: 'sweep', ...nx.sweep }, nx.offers && { what: 'offers', ...nx.offers },
+    ...(nx.schedules || []).map((s) => ({ what: s.name, ...s })), nx.scheduledAdds && { what: 'scheduled add', ...nx.scheduledAdds }]
+    .filter(Boolean).sort((x, y) => x.at.localeCompare(y.at))[0];
+  const nextText = next ? `next: ${esc(next.what)} at ${esc(next.text)}` : 'nothing scheduled';
+  $('actnow').innerHTML = n.running
+    ? `<span class="adot2 run" aria-hidden="true"></span><b>Running: ${esc(n.running.badge)} #${esc(n.running.id)}</b><span class="muted">${n.queued ? ` · ${n.queued} waiting` : ''} · ${nextText}</span>`
+    : `<span class="adot2" aria-hidden="true"></span><b>Nothing running</b><span class="muted"> · ${nextText}</span>`;
+  const rows = (a.rows || []).slice(0, 3);
+  $('actrows').innerHTML = rows.map((r) => {
+    const open = r.kind === 'job' ? `&open=${encodeURIComponent(r.id)}` : '';
+    return `<li><a href="/activity?day=${esc(a.day)}${open}"><span class="top"><span class="t">${esc(actTime(r.at, tz))}</span><span class="abadge">${esc(r.badge)}</span>`
+      + `<span class="r ${esc(r.result)}">${esc(ACT_WORDS[r.result] || r.result)}</span></span><span class="o">${esc(r.outcome || '')}</span></a></li>`;
+  }).join('') || '<li class="muted">No runs today yet.</li>';
+  $('actall').textContent = `See all activity · ${a.runs} run${a.runs === 1 ? '' : 's'} today`;
+  const dot = $('actdot');
+  if (dot) dot.className = 'adot' + (n.running ? ' run' : (a.results?.failed ? ' bad' : ''));
+}
+// Many SSE events arrive close together; read the card at most once a second.
+const refreshActivity = () => { clearTimeout(actTimer); actTimer = setTimeout(loadActivityCard, 1000); };
+
 async function loadJobs() {
+  refreshActivity();
   const j = await (await fetch('/api/jobs?limit=10')).json();
   $('stop').disabled = !j.current;
   $('jobs').innerHTML = (j.jobs || []).map((x) => `<tr><td>${esc(x.id)}</td><td>${esc(when(x.createdAt))}</td><td>${esc(x.trigger)}</td><td>${esc((x.sites || []).map(label).join(', ') || 'default')}</td><td>${esc(x.status)}${x.error ? ' — ' + esc(x.error) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No runs yet</td></tr>';
@@ -891,7 +956,14 @@ async function fetchSug() {
   if (!q) { hideSug(); return; }
   sugItems = await (await fetch('/api/suggest?q=' + encodeURIComponent(q))).json();
   const dmy = (d) => (d ? d.split('-').reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join('/') : '');
-  $('sug').innerHTML = sugItems.map((s, i) => `<div role="option" data-i="${i}"><span><b>${esc(s.query)}</b> · ${s.sites} site${s.sites === 1 ? '' : 's'}</span><small>${s.best ? `best ${rs(s.best.rate)}/${esc(s.best.per.replace(/^100 /, '100'))} ${esc(label(s.best.site))} · ${esc(dmy(s.best.date))}` : esc(ddmmyy(s.seenAt))}</small></div>`).join('') || '<div class="muted">No saved item matches</div>';
+  // Catalogue products with no saved price yet (saved === false) say so; a
+  // non-obvious match ("arhar", "panner") carries a short muted hint.
+  $('sug').innerHTML = sugItems.map((s, i) => {
+    const left = `<b>${esc(s.query)}</b>${s.saved === false ? '' : ` · ${s.sites} site${s.sites === 1 ? '' : 's'}`}${s.hint ? ` <span class="hint">${esc(s.hint)}</span>` : ''}`;
+    const right = s.saved === false ? 'no saved price yet'
+      : (s.best ? `best ${rs(s.best.rate)}/${esc(s.best.per.replace(/^100 /, '100'))} ${esc(label(s.best.site))} · ${esc(dmy(s.best.date))}` : esc(ddmmyy(s.seenAt)));
+    return `<div role="option" data-i="${i}"><span>${left}</span><small>${right}</small></div>`;
+  }).join('') || '<div class="muted">No item matches</div>';
   $('sug').hidden = false; $('q').setAttribute('aria-expanded', 'true');
 }
 $('q').addEventListener('input', () => { clearTimeout(sugTimer); sugTimer = setTimeout(fetchSug, 150); });
@@ -1400,7 +1472,9 @@ async function loadSiteInfo() {
 loadMeta().then(async () => {
   for (const [p] of Object.entries(META.skipped || {})) SKIPPED.add(p);
   await loadSiteInfo();
-  loadResult(); loadJobs(); loadDeals(); connect();
+  // "Show on Compare" from the Activity page opens /?job=<id>: that job's saved result.
+  const jobParam = new URLSearchParams(location.search).get('job');
+  loadResult(/^\d+$/.test(jobParam ?? '') ? Number(jobParam) : undefined); loadJobs(); loadDeals(); connect(); loadActivityCard();
 });
 </script>
 </body>

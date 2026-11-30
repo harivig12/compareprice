@@ -13,16 +13,20 @@ Served by `src/server.js` (started by `jhola serve` / the Docker image). The bas
 | POST | `/api/compare` | `{ items: "one per line", platforms?: string[], mode?: 'fresh'\|'cached' }` | **429** (fresh only) when a chosen site needs a pause: `{ error, site, label, waitMs, waits: [{ site, label, waitMs, reason }] }` with a `retry-after` header. The page counts this down and retries. |
 | ″ | ″ | ″ | **`mode: 'cached'`** (history-first): `200` straight away with a result built from saved prices. No job is queued and no site is contacted. **Default `fresh`**: `202 { jobId, queued }`, where `queued` is the number of jobs ahead. Returns 400 on empty items, unknown platforms or bad JSON. |
 | GET | `/api/events` | | Server-Sent Events, see below |
-| GET | `/api/result` | `?jobId=` (optional) | The `compareBasket()` result for that job, or the latest one. 204 if there isn't one. |
+| GET | `/api/result` | `?jobId=` (optional) | The `compareBasket()` result for that job, or the latest one. An older job's result is read from its `results/*.json` file while it is kept (`results.keepDays`); offer checks, AI jobs, scheduled adds and catalogue reads have no basket result. 204 if there isn't one. |
+| GET | `/activity` | | The Activity page (`src/ui/activity.html`). `?day=YYYY-MM-DD`, `?filter=`, `?open=<jobId>` |
+| GET | `/api/activity` | `?day=YYYY-MM-DD` (default today), `?filter=all\|searches\|sweeps\|offers\|ai\|problems` | Every run of one day, see **Activity** below. 400 `{ field, error }` for a bad day or filter. |
+| GET | `/api/activity/<jobId>` | | One run with its details and raw events. 404 for an unknown job. |
 | GET | `/api/jobs` | `?limit=20` | `{ current, pending: Job[], jobs: Job[] }` |
 | GET | `/ui/theme.css`, `/ui/theme.js` | | Shared light/dark theme for both pages. A fixed whitelist; nothing else under `src/ui` is served. |
 | GET | `/api/history` | `?q=<item>` | `{ query, sites: { [site]: { lowUnitPrice, unit, lowPrice, product, pack, seenAt, lastUnitPrice, lastSeenAt } } }` |
-| GET | `/api/suggest` | `?q=&limit=8` | Saved items whose text contains `q`, prefix matches first: `[{ query, sites, seenAt, best: { site, rate, per, date } \| null }]`. `best` is the cheapest site on the latest date with data. |
+| GET | `/api/suggest` | `?q=&limit=8` | Saved items and catalogue products for the search box. Matching, best first: whole word, word prefix, catalogue synonym or regional name ("arhar" → toor dal), typo (1 edit for 3–5 letters, 2 for 6+), substring. One or two letters match prefixes only. Saved items before catalogue-only ones, then more sites, then newest: `[{ query, sites, seenAt, best: { site, rate, per, date } \| null, saved, hint? }]`. `saved: false` = a catalogue product with no saved price yet (`sites: 0`, `seenAt: null`, `best: null`). `hint`: "also called arhar" or "did you mean onion?" on a non-obvious match. |
 | GET | `/api/lookup` | `?q=<item>` | What each site last charged, cheapest rate first. `q` may be partial ("onion"). 404 if nothing is saved. See **Lookup** below. |
 | GET | `/guide` | | The how-to guide (HTML). `/` is the compare page and `/settings` the settings page. All three load `/theme.css`. |
 | GET | `/api/catalog` | `?q=<item>` and/or `?category=` | With `q`: `{ query, canonical, product: { id, name, canonical, category, matchedBy, phrase, brand } \| null, suggestions }` ("kismis 500g" → `canonical: "raisins 500g"`). Without: `{ categories, count, products: [{ id, name, category, canonical, tags, sub, brands }] }`. |
-| GET | `/api/sweep` | | Catalogue sweep status: `{ enabled, settings, nextAt, runs, lastRun: { at, jobId, items, reasons } }`. 404 outside `jhola serve`. |
-| POST | `/api/sweep/run` | | Queue one sweep batch now (even if disabled): `202 { jobId, items }`, or `200 { jobId: null, reason }` when nothing is missing. |
+| GET | `/api/sweep` | | Catalogue sweep status, see **Catalogue sweep** below. 404 outside `jhola serve`. |
+| POST | `/api/sweep/run` | | "Run a sweep now": queue one batch even when the sweep is off, outside its hours, at the daily limit or on a busy PC. `202 { jobId, items, pausedSites? }` (`pausedSites: [{ site, until }]`: paused sites left out of the batch), or `200 { jobId: null, items: [], code, reason }` when nothing is queued (`low disk (2.1 GB free)`, `all sweep sites are paused until 21:40`, `nothing to sweep`, …). |
+| POST | `/api/sweep/resume` | `{ site }` or `{ all: true }` | End the sweep's pause of one site, or of every site, now. `200` with the new sweep status (as `GET /api/sweep`); a known site that isn't paused is left as it is. `400 { field: 'site', error }` for an unknown site or neither key. See **Catalogue sweep** below. |
 | GET | `/api/limits` | | Per-site request budget: `{ [site]: { ok, waitMs, reason, lastMinute, lastHour, limits, cooldownMs, cooldownReason } }` |
 | GET | `/api/login` | | Sign-in status per site: `[{ id, label, why, loggedIn, since, phoneHint, method: 'otp'\|'password', acceptsEmail, secret: 'otp'\|'password'\|'approve', state, message, error, pending, resendInMs }]`. `phoneHint` is a masked number (`••••••0494`) or email (`a•••@gmail.com`). `secret` is what the second step asks for right now. See **Sign-in** below. |
 | POST | `/api/login/start` | `{ site, id }` (`phone` is still accepted) | `id` is a 10-digit mobile, or an email where the site takes one (`acceptsEmail`, Amazon). **202** `{ state: 'sending', message }` at once; the site's page is driven in the background. 400 for an unknown site or a bad number/email. **429** `{ error, kind: 'blocked' }` inside the 30 s resend gap or after 3 starts per site per hour. |
@@ -37,6 +41,105 @@ Served by `src/server.js` (started by `jhola serve` / the Docker image). The bas
 - Jobs run one at a time, in order. Sites inside a job run in parallel.
 - A request made while a job is running is queued. It is never refused.
 - On restart, jobs that were `running` or `queued` become `interrupted`.
+
+## Catalogue sweep (`/api/sweep`)
+
+`GET /api/sweep`:
+
+```js
+{
+  enabled,                 // sweep.enabled
+  settings,                // the sweep settings in force: config "sweep" with defaults and bounds applied
+  nextAt,                  // ISO time the timer looks next (a run, unless something holds it then)
+  runs,                    // sweep jobs queued since the service started
+  lastRun: { at, jobId, items, reasons: ['missing'|'stale', …], sites, skippedSites?, pausedSites?, forced? } | null,
+  lastSkip: { at, code, reason } | null,   // reason in plain words, see below
+  runsToday, maxRunsPerDay,                // sweep jobs created today (config time zone), from the jobs table
+  windows: ['23:00-07:00', …],             // [] = any time
+  inWindowNow,             // true with no windows
+  timezone,
+  headedNow: ['bigbasket'], // sweep sites whose Chrome runs headed right now (browser-mode.json)
+  paused: [                // sites the sweep paused after a block, soonest end first ([] while autoPause is off)
+    { site: 'instamart', label: 'Instamart', until: '2026-11-30T16:10:00.000Z', strikes: 2,
+      reason: 'instamart: rate limited (statusCode 429 in body)' }  // strikes: blocks in a row; reason: the site's message
+  ]
+}
+```
+
+**Paused sites.** When one of the sweep's own jobs ends, each site in it that failed with kind `blocked` (a 429, a bot wall, the limiter's "resting until …") is left out of the sweep until `until`: `pauseHours` × 2^(strikes − 1), at most `maxPauseHours` (2, 4, 8, 16, 24 h by default). A sweep job that searched the site without a block resets `strikes`. Sweep jobs leave a paused site out (`lastRun.pausedSites: [{ site, until }]`), and a product is never picked only because that site lacks it. Manual and scheduled runs and the offer check still search it. Sweep jobs also don't retry a `blocked` answer inside the job (`compareBasket({ retryBlocked: false })`). The state is kept in the store (meta `sweep_paused`), so it survives a restart. `POST /api/sweep/resume` ends a pause early; the strike count stays until a clean search.
+
+`code` / `reason` of a skip (also in the `POST /api/sweep/run` answer):
+
+| `code` | `reason` | Looks again |
+|---|---|---|
+| `disabled` | `turned off` | after the usual gap |
+| `outside-hours` | `outside sweep hours (next 23:00)` | when the next range opens, plus 0–10 min |
+| `daily-limit` | `daily limit reached (100)` | the next day (its first range), plus 0–10 min |
+| `busy` | `another job is running` | in 1–3 min |
+| `pc-busy` | `the PC is busy (load 0.9 per core)` | in 5–10 min |
+| `low-disk` | `low disk (2.1 GB free)` | in 15 min |
+| `no-sites` | `no site to sweep (bigbasket needs a visible browser)` | after the usual gap |
+| `paused` | `all sweep sites are paused until 21:40` (`Tue 09:40` on another day) | when the first pause ends, plus 0–10 min |
+| `nothing` | `nothing to sweep` | after the usual gap |
+
+A forced run (`POST /api/sweep/run`) can only get `low-disk`, `no-sites`, `paused` and `nothing`.
+
+**Config keys** (`config.json → sweep`, set with `PUT /api/config` or on `/settings`):
+
+| Key | Default | Valid | Meaning |
+|---|---|---|---|
+| `enabled` | `true` | boolean | Run the sweep |
+| `sites` | `[]` | known site ids | `[]` = `config.sites` |
+| `minItems`, `maxItems` | `2`, `4` | > 0, min ≤ max | Products per run |
+| `minGapMinutes`, `maxGapMinutes` | `5`, `20` | > 0, min ≤ max | Random pause between runs |
+| `staleHours` | `24` | > 0 | Refresh prices older than this when nothing is missing |
+| `windows` | `[]` | `"HH:MM-HH:MM"` (00:00–23:59, start ≠ end) | Hours a run may start, in `timezone`; a range may wrap midnight. `[]` = any time |
+| `maxRunsPerDay` | `100` | whole number 1–1000 | Sweep jobs per day |
+| `busyLoad` | `0.6` | 0–4 | Skip while the 1-minute load average per core is above it; `0` = off |
+| `minFreeGB` | `3` | 0–100 | Skip while the data folder's disk has less free; `0` = off |
+| `parallelSites` | `2` | whole number 1–8 | Sites one sweep job searches at once (other runs: all) |
+| `extraAccounts` | `false` | boolean | Also search extra signed-in accounts (other runs always do) |
+| `headedSites` | `true` | boolean | Also search sites whose Chrome runs headed |
+| `autoPause` | `true` | boolean | Pause a site that blocks or rate-limits a sweep job; `false` = never (and no pause applies) |
+| `pauseHours` | `2` | 0.25–48 | The first pause, in hours; doubled each time it happens again |
+| `maxPauseHours` | `24` | `pauseHours`–168 | The longest pause, in hours |
+
+A bad value is `400 { field: 'sweep.<key>', error }`, e.g. `{ "field": "sweep.windows", "error": "\"07:00-07:00\" starts and ends at the same time" }`. A saved change applies from the next timer tick, without a restart.
+
+## Activity (`/api/activity`)
+
+Read-only over the `jobs`, `job_activity`, `activity_skips` and `prices` tables (`src/activity-view.js`). Each job records who started it, what it checked, its outcome and the PC's load while it ran (`src/activity.js`, `src/resources.js`). Jobs from before 2026-11-30 are rebuilt from their results file or the jobs row's summary and carry `legacy: true` with `legacyNote`.
+
+`GET /api/activity?day=2026-11-30&filter=all`:
+
+```json
+{
+  "day": "2026-11-30", "timezone": "Asia/Kolkata", "today": "2026-11-30", "filter": "all",
+  "counts": { "all": 87, "searches": 2, "sweeps": 70, "offers": 2, "ai": 3, "problems": 9 },
+  "results": { "done": 70, "partly": 8, "failed": 1, "skipped": 8 },
+  "runs": 87, "pricesSaved": 412,
+  "commonProblems": [{ "text": "Instamart rate limited", "runs": 5 }],
+  "recordedSince": "2026-11-30",
+  "now": { "running": null, "queued": 0, "lastFinished": { "id": 812, "trigger": "sweep", "finishedAt": "…", "title": "Sweep #812" } },
+  "next": { "sweep": { "at": "…", "text": "18:24" }, "offers": { "at": "…", "text": "tomorrow 07:00" }, "schedules": [], "scheduledAdds": null },
+  "rows": [{
+    "id": 812, "kind": "job", "trigger": "sweep", "badge": "Sweep", "title": "Sweep #812",
+    "at": "…", "startedAt": "…", "finishedAt": "…", "status": "done", "took": "52 s",
+    "result": "partly", "outcome": "5/24 found · 6 sites timed out · 5 prices saved",
+    "startedByText": "started by the catalogue sweep", "parentId": null, "pricesSaved": 5,
+    "hasResult": true, "legacy": false, "children": []
+  }, {
+    "id": "skip-41", "kind": "skip", "trigger": "sweep", "badge": "Sweep", "title": "Not started",
+    "result": "skipped", "outcome": "PC busy (load 0.88 per core) · looks again at 18:24", "code": "busy", "children": []
+  }]
+}
+```
+
+- `rows` are newest first. With `filter=all`, follow-up jobs (same-product check, AI labels, offer rules) sit in their parent's `children`; with any other filter every matching job is its own row.
+- `result` is `done`, `partly`, `failed`, `skipped`, `running` or `queued`. A skip row is a sweep (or "Run a sweep now") that did not start, with its `code` (`busy`, `pc-busy`, `low-disk`, `outside-hours`, `daily-limit`, `paused`, `nothing`, …).
+- `hasResult: true` means `/api/result?jobId=<id>` has a basket result (the page's "Show on Compare" opens `/?job=<id>`).
+
+`GET /api/activity/<jobId>` returns the same row plus `children`, `parent`, `details { why, checks, after, cheapest, account, error, found, total, sites, items, eventsDropped }`, `resources` (CPU, memory and load samples while it ran) and `events` (the raw progress log; for a running job, the live events so far).
 
 ## Lookup (`GET /api/lookup`)
 

@@ -35,8 +35,11 @@ node scripts/verify-runs.js       # did today's scheduled runs happen?
 ```bash
 docker build -t jhola:latest .
 docker run -d --name jhola --restart unless-stopped -p 127.0.0.1:7777:7777 \
-  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g jhola:latest
+  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g \
+  --cpus=4 --memory=4g --log-opt max-size=10m --log-opt max-file=3 jhola:latest
 ```
+
+The container may use at most 4 cores and 4 GB, and keeps 3 log files of 10 MB. On a machine with fewer than 4 cores, lower `--cpus` (with compose: `JHOLA_CPUS=2 docker compose up -d`); Docker refuses more cores than the machine has.
 
 ### Native
 
@@ -101,6 +104,10 @@ The comparison table:
 
 The three verdict boxes above the table show the cheapest single site, the runner-up, and the cheapest mix if you buy each item wherever it's cheapest.
 
+11. **Activity** at the bottom (it replaced "Recent runs"): what is running now and what runs next ("next: sweep at 18:24"), and the last three runs of today with their kind (Manual, Schedule, Sweep, Offers, AI…), result (Done, Partly, Failed, Skipped) and a one-line outcome ("5/24 found · 6 sites timed out · 5 prices saved", "PC busy (load 0.88 per core) · looks again 18:24"). Tap a run to open it on the Activity page; **See all activity** opens the whole day. The old ten-job table is under **Job table**. The dot by **Activity** in the header turns amber while a run is going and red when a run failed today.
+
+**`/activity`:** every run of a day, newest first, with day arrows and a date picker and filters (All, Searches, Sweeps, Offers, AI, Problems, each with a count). The top says what is running and what runs next, the day's totals and the most common problems. Tap a run for who or what started it, why the sweep picked those products, what each site answered, the cheapest result, the PC's CPU and memory while it ran, and the raw log. Follow-up jobs (same-product check, AI labels) sit under the run that started them. A sweep that did not start shows as **Not started** with the reason (PC busy, low disk, outside the sweep hours, daily limit, every site paused). **Show on Compare** opens that run's result on the compare page (`/?job=<id>`) while its results file is kept. Runs from before 30 Nov 2026 have fewer details ("details not recorded before 30 Nov").
+
 **`/settings`:** edit the location, default sites, default list and schedules (HH:MM, any number per day, each with its own sites). There's also a **Run the list now** button. It shares the theme toggle with the compare page.
 
 **`/guide`:** a step-by-step guide with separate website and phone tracks, a box to try the synonyms, and a table of error kinds. The same page is published as the [public landing page](https://harivig12.github.io/jhola/) (`npm run build:site`). On a phone, open the service from your home Wi-Fi and use *Add to Home screen* (see [Using it from a phone](OPERATIONS.md#using-it-from-a-phone)).
@@ -127,7 +134,9 @@ Config lives in `<data>/config.json` (`~/.basket` natively, `~/basket-data` in D
   ],
   "timezone": "Asia/Kolkata",
   "server": { "host": "127.0.0.1", "port": 7777 },
-  "sweep": { "enabled": true, "sites": [], "minItems": 2, "maxItems": 4, "minGapMinutes": 5, "maxGapMinutes": 20, "staleHours": 24 },
+  "sweep": { "enabled": true, "sites": [], "minItems": 2, "maxItems": 4, "minGapMinutes": 5, "maxGapMinutes": 20, "staleHours": 24,
+             "windows": [], "maxRunsPerDay": 100, "busyLoad": 0.6, "minFreeGB": 3, "parallelSites": 2, "extraAccounts": false, "headedSites": true,
+             "autoPause": true, "pauseHours": 2, "maxPauseHours": 24 },
   "deals": { "minDiscountPct": 80, "times": ["07:00", "18:00"], "zeptoCart": true, "instamartCart": true },
   "browser": { "idleCloseMs": 300000, "blockMedia": true },
   "results": { "keepDays": 60 }
@@ -197,7 +206,7 @@ About 230 products are listed as synonym sets in `src/catalog-data.js`: a canoni
 
 ## Catalogue sweep
 
-Every 5–20 minutes at random, the service queues 2–4 catalogue products that have no saved price yet (or an old one), at most once a day each, and never while another job is running. That way a new search often already has an answer. Configure it in `config.json → sweep` or on `/settings`. Run a batch now with `jhola sweep-now`. Details: [docs/OPERATIONS.md](OPERATIONS.md#catalogue-sweep).
+Every 5–20 minutes at random, the service queues 2–4 catalogue products that have no saved price yet (or an old one), at most once a day each, and never while another job is running. That way a new search often already has an answer. To keep the PC responsive it skips while the PC is busy or the disk is nearly full, searches two sites at a time and only the main accounts; you can also give it hours (e.g. 23:00–07:00) and a daily limit. A site that blocks or rate-limits it is left out of the sweep for 2 hours, longer each time it happens again (Settings shows it, with Resume); your own runs still search it. Configure it in Settings → Background price sweep or in `config.json → sweep`. Run a batch now with `jhola sweep-now`. Details: [docs/OPERATIONS.md](OPERATIONS.md#catalogue-sweep).
 
 ---
 
@@ -241,7 +250,7 @@ Operations, monitoring and troubleshooting: **[docs/OPERATIONS.md](OPERATIONS.md
 - The UI and API have **no authentication**. `POST /api/compare` makes the service browse sites on your behalf.
   - Natively the server binds `127.0.0.1`.
   - In Docker it listens on `0.0.0.0` inside the container, but compose publishes it on `127.0.0.1:7777` only.
-  - Opening it to your LAN (`"7777:7777"`) lets anyone on that network run jobs and change the config.
+  - Opening it to your LAN (`JHOLA_BIND=0.0.0.0` in `.env`, then `docker compose up -d`; leave `docker-compose.yml` as it is) lets anyone on that network run jobs and change the config. See [environment variables](install/environment-variables.md).
 - In Docker, Chrome runs with `--no-sandbox` (`JHOLA_CHROME_NO_SANDBOX=1`), because Docker blocks the user namespaces its sandbox needs. The container runs as the unprivileged `node` user with no added capabilities, and that is the isolation boundary.
 - No cookies or tokens are stored in source. Sessions live only in the browser profile under the data directory.
 

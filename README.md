@@ -11,8 +11,8 @@ Checks the top quick-commerce sites at your delivery address. Self-hosted, no lo
 [![License: MIT](https://img.shields.io/badge/license-MIT-0E7A4B.svg)](LICENSE)
 [![Node 22.13+](https://img.shields.io/badge/node-%E2%89%A5%2022.13-0E7A4B.svg)](package.json)
 [![Docker ready](https://img.shields.io/badge/docker-ready-0E7A4B.svg)](Dockerfile)
-[![Stars](https://img.shields.io/github/stars/harivig12/jhola?style=flat&color=0E7A4B)](https://github.com/harivig12/jhola/stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/harivig12/jhola?color=0E7A4B)](https://github.com/harivig12/jhola/commits)
+[![Stars](https://img.shields.io/github/stars/harivig12/compareprice?style=flat&color=0E7A4B)](https://github.com/harivig12/compareprice/stargazers)
+[![Last commit](https://img.shields.io/github/last-commit/harivig12/compareprice?color=0E7A4B)](https://github.com/harivig12/compareprice/commits)
 
 [**Guide and landing page**](https://harivig12.github.io/jhola/) · [Quick start](#quick-start) · [Features](#features) · [Docs](#documentation) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
@@ -52,14 +52,18 @@ Searching is **history-first**: it answers at once from saved prices, each tagge
 
 ## Quick start
 
-**Docker** (recommended: always on, restarts with the machine)
+Check the [requirements](docs/install/requirements.md) first: Docker with Compose (or Portainer), Linux x86_64, about 3 GB of memory and 3 GB of disk.
+
+**Docker Compose** ([full guide](docs/install/docker-compose.md))
 
 ```bash
-git clone https://github.com/harivig12/jhola.git
-cd jhola
-mkdir -p ~/basket-data
-docker compose up -d --build        # http://localhost:7777
+git clone https://github.com/harivig12/compareprice.git jhola && cd jhola
+cp example.env .env                  # then set JHOLA_DATA to a full path, e.g. /home/you/jhola-data
+mkdir -p /home/you/jhola-data        # the same path; it must be writable by uid 1000
+docker compose up -d --build         # first build takes a few minutes; then open http://localhost:7777
 ```
+
+**Portainer:** Stacks → Add stack → Repository, URL `https://github.com/harivig12/compareprice`, compose path `docker-compose.yml`, variable `JHOLA_DATA` = your data folder. Step by step: [Install with Portainer](docs/install/portainer.md).
 
 **Without Docker** (Node 22.13 or newer, and Google Chrome or Chromium)
 
@@ -69,24 +73,28 @@ npm install
 node src/cli.js serve               # http://localhost:7777
 ```
 
-Then open <http://localhost:7777>, paste a list, and press **Find the cheapest**. If Chrome isn't on your `PATH`, set `CHROME_PATH`.
+If Chrome isn't on your `PATH`, set `CHROME_PATH`.
 
-The in-app guide at `/guide` covers the website and phone steps, including how to open it from a phone on your home Wi-Fi. The same page is published as the [landing page](https://harivig12.github.io/jhola/).
+Then open <http://localhost:7777>, set your delivery location in **Settings**, paste a list, and press **Get fresh prices**. The in-app guide at `/guide` covers the website and phone steps, including how to open it from a phone on your home Wi-Fi. The same page is published as the [landing page](https://harivig12.github.io/jhola/).
 
 ## Documentation
 
+All pages: [docs/README.md](docs/README.md).
+
 | Read | For |
 |---|---|
+| [Install](docs/install/requirements.md) | [Requirements](docs/install/requirements.md), [Docker Compose](docs/install/docker-compose.md), [Portainer](docs/install/portainer.md), [environment variables](docs/install/environment-variables.md), [upgrading](docs/install/upgrading.md) |
+| [Administration](docs/administration/backup-and-restore.md) | [Backup and restore](docs/administration/backup-and-restore.md), [troubleshooting](docs/administration/troubleshooting.md) |
 | [`docs/USAGE.md`](docs/USAGE.md) | Everything about using it: commands, web page, configuration, matching rules |
+| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Running the service, the data folder, schedules, sweep, phones, the full troubleshooting table |
 | [`docs/ENGINE.md`](docs/ENGINE.md) | How sites are searched, the error kinds, and how to add or fix a site |
 | [`docs/API.md`](docs/API.md) | The HTTP and SSE API |
-| [`docs/OPERATIONS.md`](docs/OPERATIONS.md) | Running the service, schedules, sweep, phones, troubleshooting |
 | [`AGENTS.md`](AGENTS.md) | Rules for contributors and coding agents |
 | [`CHANGELOG.md`](CHANGELOG.md) | What changed in each release |
 
 ## Security
 
-The web page and API have **no authentication**, because the service browses sites on your behalf. By default it listens on `127.0.0.1` only. If you open it to your home network so a phone can reach it, only do that on a network you trust, and never forward the port to the internet. See [SECURITY.md](SECURITY.md).
+The web page and API have **no authentication**, because the service browses sites on your behalf. With Docker Compose or Portainer it is published on `127.0.0.1` only by default. If you open it to your home network (`JHOLA_BIND=0.0.0.0`) so a phone can reach it, only do that on a network you trust, and never forward the port to the internet. See [SECURITY.md](SECURITY.md).
 
 ## Contributing
 

@@ -55,7 +55,7 @@ export function startOfferSchedule({ queue, getConfig, store = queue.store, now 
         if (!claim(`offers|${wc.day}|${time}`)) continue;
         if (busy()) continue;
         try {
-          const id = queue.enqueue({ items: '', sites: null, trigger: 'offers' });
+          const id = queue.enqueue({ items: '', sites: null, trigger: 'offers', meta: { by: 'offer-time', time } });
           log(`offers: job ${id} queued (${time})`);
         } catch (err) {
           log(`offers: could not queue the ${time} check: ${err.message}`);

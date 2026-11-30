@@ -7,7 +7,7 @@ Thanks for helping. The most useful contribution is usually a **fix to one site 
 You need Node 22.13 or newer. For anything that touches a live site you also need Google Chrome or Chromium (set `CHROME_PATH` if it isn't on your `PATH`).
 
 ```bash
-git clone https://github.com/harivig12/jhola.git
+git clone https://github.com/harivig12/compareprice.git jhola
 cd jhola
 npm ci
 npm test                  # the offline suite: no network, no Chrome

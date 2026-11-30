@@ -90,7 +90,7 @@ export function startScheduler({ queue, getConfig, now = () => new Date(), tickM
           if (at == null || !(at > from && at <= cur)) continue;
           if (!claim(`${schedule.name}|${wc.day}|${time}`)) continue;
           try {
-            queue.enqueue({ items: config.basket, sites: schedule.sites, trigger: 'schedule' });
+            queue.enqueue({ items: config.basket, sites: schedule.sites, trigger: 'schedule', meta: { by: 'schedule', schedule: { name: schedule.name, time } } });
           } catch (err) {
             console.warn(`scheduler: could not enqueue ${schedule.name} ${time}: ${err.message}`);
           }

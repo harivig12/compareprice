@@ -25,7 +25,7 @@ import { SITES } from './engine/sites/index.js';
  */
 export const ACCOUNT_GAP_MS = 20_000;
 
-export async function searchExtraAccounts({ result, queries, accounts, poolSet, runSearch, onProgress, signal, limiter, accountGapMs = ACCOUNT_GAP_MS }) {
+export async function searchExtraAccounts({ result, queries, accounts, poolSet, runSearch, onProgress, signal, limiter, accountGapMs = ACCOUNT_GAP_MS, retryBlocked = true }) {
   const site = result.platform;
   const extras = accounts.signedIn(site).filter((a) => a.id !== 'main');
   if (!extras.length) return;
@@ -44,6 +44,7 @@ export async function searchExtraAccounts({ result, queries, accounts, poolSet, 
       [r] = await poolSet.with(site, acc, (pool) => runSearch({
         sites: [site], queries, pool, signal, limiter,
         onProgress: (e) => onProgress?.({ ...e, account: acc.name }),
+        ...(retryBlocked === false ? { retryBlocked: false } : {}),
       }));
     } catch (e) {
       r = { available: false, error: e.message, failures: [{ query: queries[0], kind: e.kind ?? 'browser', message: e.message }], resultsByQuery: {} };
@@ -139,6 +140,13 @@ const label = (p) => SITES[p]?.label ?? FEES[p]?.label ?? p;
  *                                          store's last record per item and site,
  *                                          without contacting any site
  * @param {object} [opts.store]             required when cached (src/store.js)
+ * @param {boolean} [opts.extraAccounts]    false: search only the main account of
+ *                                          per-account sites (the catalogue sweep:
+ *                                          no second Instamart Chrome in the background)
+ * @param {number} [opts.concurrency]       sites searched at the same time
+ *                                          (default: all; the sweep uses sweep.parallelSites)
+ * @param {boolean} [opts.retryBlocked]     false: a site that answers `blocked` is not
+ *                                          retried in this run (the sweep; default true)
  */
 export async function compareBasket({
   items,
@@ -155,6 +163,9 @@ export async function compareBasket({
   accounts,
   poolSet,
   only,
+  extraAccounts = true,
+  concurrency,
+  retryBlocked = true,
 } = {}) {
   const cfg = config ?? loadConfig();
   const text = Array.isArray(items) ? items.join('\n') : String(items ?? '');
@@ -193,27 +204,33 @@ export async function compareBasket({
       return { platform: site, available: true, error: null, errorKind: null, partialFailures: [], failures: [], resultsByQuery };
     });
   } else if (backend === 'engine') {
-    const runSearch = search ?? (await import('./engine/run.js')).runSearch;
+    const engine = await import('./engine/run.js');
+    const runSearch = search ?? engine.runSearch;
     const thePool = pool ?? (await import('./engine/pool.js')).getPool({ location: cfg.location, blockMedia: cfg.browser?.blockMedia !== false });
+    const atOnce = concurrency ? { concurrency } : {};
+    // The sweep doesn't retry a site that refused it (it pauses the site instead).
+    const gentle = retryBlocked === false ? { retryBlocked: false } : {};
     if (only && Object.keys(only).length) {
       // "Get for missing only": each site searches just its missing items; the
       // rest of its column stays empty here (the page re-reads saved prices after).
       const sitesOnly = active.filter((s) => only[s]?.length);
-      platformResults = await Promise.all(sitesOnly.map(async (site) => {
+      platformResults = await engine.mapLimit(sitesOnly, concurrency, async (site) => {
         const qs = queries.filter((q) => only[site].some((x) => resolveBasket(x)[0]?.query === q || x === q));
-        const [r] = await runSearch({ sites: [site], queries: qs, pool: thePool, onProgress, signal, limiter: getLimiter(cfg.limits) });
+        const [r] = await runSearch({ sites: [site], queries: qs, pool: thePool, onProgress, signal, limiter: getLimiter(cfg.limits), ...gentle });
         for (const q of queries) r.resultsByQuery[q] ??= [];
         return r;
-      }));
+      });
     } else {
-      platformResults = await runSearch({ sites: active, queries, pool: thePool, onProgress, signal, limiter: getLimiter(cfg.limits) });
+      platformResults = await runSearch({ sites: active, queries, pool: thePool, onProgress, signal, limiter: getLimiter(cfg.limits), ...atOnce, ...gentle });
     }
     // Sites that price per account (Instamart): search each extra signed-in
     // account too, one after another, and pool the candidates. Every row keeps
     // its account, so the cheapest wins and the page can say which account.
-    if (accounts && poolSet) {
+    // Not for the catalogue sweep (extraAccounts: false): each extra account
+    // is one more Chrome and one more round of Instamart traffic (429s).
+    if (accounts && poolSet && extraAccounts !== false) {
       for (const result of platformResults.filter((r) => SITES[r.platform]?.perAccountSearch)) {
-        await searchExtraAccounts({ result, queries, accounts, poolSet, runSearch, onProgress, signal, limiter: getLimiter(cfg.limits), accountGapMs: search ? 0 : ACCOUNT_GAP_MS });
+        await searchExtraAccounts({ result, queries, accounts, poolSet, runSearch, onProgress, signal, limiter: getLimiter(cfg.limits), accountGapMs: search ? 0 : ACCOUNT_GAP_MS, retryBlocked });
       }
     }
   } else {

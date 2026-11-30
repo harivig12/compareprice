@@ -23,7 +23,10 @@ test('the app is called Jhola everywhere a user sees a name', () => {
   for (const page of ['basket.html', 'settings.html', 'guide.html']) {
     const html = readFileSync(file(`src/ui/${page}`), 'utf8');
     assert.match(html, /<title>Jhola/, `${page} title`);
-    assert.doesNotMatch(html, /compareprice/i, `${page} has no old name`);
+    // The GitHub repo keeps its old name (github.com/harivig12/jhola does not exist),
+    // so links to it are allowed. Any other "compareprice" is a leftover.
+    const shown = html.replace(/github\.com\/harivig12\/compareprice(\.git)?/gi, '');
+    assert.doesNotMatch(shown, /compareprice/i, `${page} has no old name`);
   }
   const pkg = JSON.parse(readFileSync(file('package.json'), 'utf8'));
   assert.equal(pkg.name, 'jhola');

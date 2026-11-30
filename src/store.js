@@ -9,7 +9,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DATA_DIR } from './paths.js';
-import { canonicalQuery, productsMatching } from './catalog.js';
+import { canonicalQuery } from './catalog.js';
+import { suggest as rankSuggestions } from './suggest.js';
 import { parsePack, matchConfidence, CONFIDENCE_THRESHOLD, queryWords, addsKind } from './normalize.js';
 import { categoryGroup, namedGroups } from './categories.js';
 import { offerExtra } from './deals.js';
@@ -794,30 +795,27 @@ export function openStore(file = join(DATA_DIR, 'basket.db'), { timeZone = 'Asia
     },
 
     /**
-     * Items that have saved prices, for the search box: most recently seen
-     * first. `q` matches anywhere in the item text ("onion" finds "onion 1kg").
-     * @returns {Array<{ query: string, sites: number, seenAt: string }>}
+     * Items for the search box, smartest match first (src/suggest.js): saved
+     * keys and catalogue products together, so a few letters, a typo or a
+     * regional name ("arhar", "dahi", "panner") still find the right item. A
+     * catalogue product with no saved price is offered too, marked
+     * `saved: false`; a non-obvious match carries a short `hint`.
+     * @returns {Array<{ query: string, sites: number, seenAt: string|null, best: object|null, saved: boolean, hint?: string }>}
      */
     suggest(q = '', limit = 8) {
-      const needle = normalizeQuery(q).replace(/[%_]/g, '');
-      // "kis" also finds "raisins": any catalogue product with a name starting
-      // with the text contributes its canonical tag.
-      const alts = [...new Set(productsMatching(q, 5).map((p) => p.canonical))].filter((c) => !c.includes(needle));
-      const where = ['query LIKE ?', ...alts.map(() => 'query LIKE ?')].join(' OR ');
-      return db
-        .prepare(`SELECT query, COUNT(DISTINCT site) AS sites, MAX(seen_at) AS seenAt FROM prices
-                  WHERE hidden IS NULL AND (${where}) GROUP BY query ORDER BY (query LIKE ?) DESC, MAX(seen_at) DESC, query LIMIT ?`)
-        .all(`%${needle}%`, ...alts.map((a) => `%${a}%`), `${needle}%`, Math.min(Number(limit) || 8, 25))
-        .map((r) => {
-          // Best rate on the latest date with data, so the dropdown already answers "how much?".
+      return rankSuggestions(db, q, limit).map((r) => {
+        // Best rate on the latest date with data, so the dropdown already answers
+        // "how much?". Catalogue-only rows have no saved price, hence no best.
+        let best = null;
+        if (r.saved) {
           const rr = this.recentRates(r.query, { days: 1 });
-          let best = null;
           for (const [site, cells] of Object.entries(rr?.sites ?? {})) {
             const c = cells.at(-1);
             if (c && (!best || c.rate < best.rate)) best = { site, rate: c.rate, per: rr.per, date: rr.dates.at(-1) };
           }
-          return { query: r.query, sites: Number(r.sites), seenAt: r.seenAt, best };
-        });
+        }
+        return { query: r.query, sites: r.sites, seenAt: r.seenAt, best, saved: r.saved, ...(r.hint ? { hint: r.hint } : {}) };
+      });
     },
 
     /** Fold rows saved under a synonym into the product's canonical name. @returns {number} rows moved */

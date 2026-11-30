@@ -154,7 +154,8 @@ test('a 07:00 schedule fires once across the 07:00 tick and not again', async (t
   clock = ist('07:00:20');
   sched.tick();
   assert.equal(queue.enqueued.length, 1, 'fires in the window containing 07:00');
-  assert.deepEqual(queue.enqueued[0], { items: 'onion 1kg', sites: ['instamart', 'bigbasket'], trigger: 'schedule' });
+  // meta: what started it, for the Activity view (src/activity.js).
+  assert.deepEqual(queue.enqueued[0], { items: 'onion 1kg', sites: ['instamart', 'bigbasket'], trigger: 'schedule', meta: { by: 'schedule', schedule: { name: 'deals', time: '07:00' } } });
   clock = ist('07:00:50');
   sched.tick();
   assert.equal(queue.enqueued.length, 1, 'does not fire again');
@@ -198,4 +199,31 @@ test('a scheduled job enqueued during a manual job waits, then runs', async (t) 
   call.resolve();
   await done;
   assert.equal(store.listJobs(10).filter((j) => j.status === 'done').length, 2);
+});
+
+test('a store that cannot write (full disk) never stops the queue or ends the process (seen 2026-11-28/29)', async () => {
+  const full = () => { throw Object.assign(new Error('disk I/O error'), { code: 'ENOSPC' }); };
+  let id = 0;
+  const store = { createJob: () => ++id, updateJob: full, annotate() {}, recordResult: full };
+  const ran = [];
+  const q = new JobQueue({ run: async (o) => { ran.push(o.items); return fakeResult(); }, store });
+  const warn = console.warn; console.warn = () => {};
+  const unhandled = [];
+  const onUnhandled = (e) => unhandled.push(e);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const outcomes = [];
+    q.on('done', (jobId, outcome) => outcomes.push([jobId, outcome instanceof Error ? 'error' : 'ok']));
+    q.enqueue({ items: 'a', sites: ['kpn'] });
+    q.enqueue({ items: 'b', sites: ['kpn'] });
+    for (let i = 0; i < 50 && outcomes.length < 2; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(ran, ['a', 'b'], 'both jobs ran, in order');
+    // recordResult failed, so each job ends as failed (its prices weren't saved), but the queue went on.
+    assert.deepEqual(outcomes, [[1, 'error'], [2, 'error']]);
+    assert.equal(q.current(), null);
+    assert.equal(unhandled.length, 0, 'no unhandled rejection');
+  } finally {
+    console.warn = warn;
+    process.off('unhandledRejection', onUnhandled);
+  }
 });

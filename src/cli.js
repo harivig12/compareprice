@@ -847,7 +847,11 @@ async function sweepNowCommand(args) {
     const res = await fetch(`${base}/api/sweep/run`, { method: 'POST', signal: AbortSignal.timeout(5000) });
     const body = await res.json();
     if (!res.ok) throw new Error(body.error || `HTTP ${res.status}`);
-    console.log(body.jobId != null ? `  queued sweep job ${body.jobId}: ${body.items.join(', ')}` : `  nothing queued (${body.reason})`);
+    // Sites the sweep paused after a block are left out of the batch, and named.
+    const paused = (body.pausedSites ?? []).map((p) => `${p.site} until ${new Date(p.until).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: cfg.timezone })}`);
+    console.log(body.jobId != null
+      ? `  queued sweep job ${body.jobId}: ${body.items.join(', ')}${paused.length ? ` (left out, paused: ${paused.join(', ')})` : ''}`
+      : `  nothing queued (${body.reason})`);
   } catch (err) {
     console.error(c(C.red, `✖ No service answered at ${base} (${err.message}). Start it with: jhola serve`));
     process.exitCode = EXIT.RUNTIME;

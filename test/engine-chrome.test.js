@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, lstatSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromeArgs, matchedUserAgent, launchChrome, clearStaleProfileLock } from '../src/engine/chrome.js';
+import { chromeArgs, matchedUserAgent, launchChrome, clearStaleProfileLock, devShmBytes, MIN_SHM_BYTES } from '../src/engine/chrome.js';
 
 function lockedProfile(owner) {
   const dir = mkdtempSync(join(tmpdir(), 'cb-lock-test-'));
@@ -91,6 +91,19 @@ test('chromeArgs with headless:false has no --headless flag', () => {
 test('chromeArgs passes a userAgent through when given', () => {
   const args = chromeArgs({ port: 1, profileDir: '/x', userAgent: 'UA/1' });
   assert.ok(args.includes('--user-agent=UA/1'));
+});
+
+test('--disable-dev-shm-usage only when /dev/shm is missing or smaller than 512 MB', () => {
+  const flag = '--disable-dev-shm-usage';
+  const MB = 1024 * 1024;
+  // The container runs with --shm-size=1g: Chrome keeps its shared memory there, not in /tmp on disk.
+  assert.ok(!chromeArgs({ port: 1, profileDir: '/x', shmBytes: 1024 * MB }).includes(flag));
+  assert.ok(!chromeArgs({ port: 1, profileDir: '/x', shmBytes: MIN_SHM_BYTES }).includes(flag));
+  // Docker's default 64 MB, or no /dev/shm at all (macOS): keep the flag.
+  assert.ok(chromeArgs({ port: 1, profileDir: '/x', shmBytes: 64 * MB }).includes(flag));
+  assert.ok(chromeArgs({ port: 1, profileDir: '/x', shmBytes: null }).includes(flag));
+  assert.equal(MIN_SHM_BYTES, 512 * MB);
+  assert.equal(devShmBytes('/no/such/dir/shm'), null);
 });
 
 test('matchedUserAgent swaps HeadlessChrome for Chrome', () => {

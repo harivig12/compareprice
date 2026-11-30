@@ -27,15 +27,49 @@ export class JobQueue extends EventEmitter {
     this.store = store ?? null;
   }
 
+  /**
+   * Record a job's state. On a full disk the store write throws; that must not
+   * stop the queue or end the process (seen 2026-11-28/29), so it's logged and
+   * the job goes on.
+   */
+  #save(id, patch) {
+    try {
+      this.store?.updateJob(id, patch);
+    } catch (err) {
+      console.warn(`jobs: could not record job ${id} (${err.code ?? err.message})`);
+    }
+  }
+
+  /** Run the next job; a failure here is logged, never an unhandled rejection. */
+  #kick() {
+    queueMicrotask(() => {
+      this.#next().catch((err) => console.warn(`jobs: queue error: ${err.message}`));
+    });
+  }
+
   /** @returns {number} jobId */
-  enqueue({ items, sites, trigger = 'manual', only, data }) {
+  enqueue({ items, sites, trigger = 'manual', only, data, meta }) {
     const id = this.store ? this.store.createJob({ sites, items, trigger }) : ++this.#localId;
     // `only`: { site: [queries] } — search just these pairs ("Get for missing only").
     // `data`: what a non-search job needs (a scheduled add: account and entries).
-    this.#pending.push({ id, items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}), status: 'queued', createdAt: new Date().toISOString() });
+    // `meta`: what started it, for the Activity view (src/activity.js); optional, never sent to the run.
+    const job = { id, items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}), status: 'queued', createdAt: new Date().toISOString() };
+    // Told before the job is pending, so a listener sees the job ahead of this one as "current".
+    try {
+      this.emit('queued', id, { ...job, meta: meta ?? null, ahead: this.#ahead() });
+    } catch (err) {
+      console.warn(`jobs: a 'queued' listener failed for job ${id}: ${err.message}`);
+    }
+    this.#pending.push(job);
     // Start on the next turn so the caller has the id before any events fire.
-    queueMicrotask(() => this.#next());
+    this.#kick();
     return id;
+  }
+
+  /** The job a new one waits behind: the running one, else the last queued; null when it starts at once. */
+  #ahead() {
+    const j = this.#current ?? this.#pending.at(-1);
+    return j ? { id: j.id, trigger: j.trigger, count: (this.#current ? 1 : 0) + this.#pending.length } : null;
   }
 
   /** The running job, or null. */
@@ -58,7 +92,7 @@ export class JobQueue extends EventEmitter {
     const i = this.#pending.findIndex((job) => job.id === jobId);
     if (i === -1) return false;
     this.#pending.splice(i, 1);
-    this.store?.updateJob(jobId, { status: 'cancelled', finishedAt: new Date().toISOString() });
+    this.#save(jobId, { status: 'cancelled', finishedAt: new Date().toISOString() });
     this.emit('done', jobId, new Error('cancelled'));
     return true;
   }
@@ -68,7 +102,12 @@ export class JobQueue extends EventEmitter {
     const job = this.#pending.shift();
     const controller = new AbortController();
     this.#current = { ...job, status: 'running', startedAt: new Date().toISOString(), controller };
-    this.store?.updateJob(job.id, { status: 'running', startedAt: this.#current.startedAt });
+    this.#save(job.id, { status: 'running', startedAt: this.#current.startedAt });
+    try {
+      this.emit('start', job.id, { ...job, startedAt: this.#current.startedAt });
+    } catch (err) {
+      console.warn(`jobs: a 'start' listener failed for job ${job.id}: ${err.message}`);
+    }
 
     let outcome;
     try {
@@ -88,7 +127,7 @@ export class JobQueue extends EventEmitter {
         this.store.annotate(result);
         this.store.recordResult(result, { jobId: job.id, trigger: job.trigger });
       }
-      this.store?.updateJob(job.id, {
+      this.#save(job.id, {
         status: 'done',
         finishedAt: new Date().toISOString(),
         summary: { winner: result?.winner ?? null, unavailable: result?.unavailable ?? [] },
@@ -96,7 +135,7 @@ export class JobQueue extends EventEmitter {
       outcome = result;
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
-      this.store?.updateJob(job.id, {
+      this.#save(job.id, {
         status: controller.signal.aborted ? 'cancelled' : 'failed',
         finishedAt: new Date().toISOString(),
         error: error.message,
@@ -105,7 +144,7 @@ export class JobQueue extends EventEmitter {
     }
     this.#current = null;
     // Schedule the next job first so a throwing 'done' listener can't stall the queue.
-    queueMicrotask(() => this.#next());
+    this.#kick();
     this.emit('done', job.id, outcome);
   }
 }

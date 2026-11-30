@@ -1,3 +1,5 @@
 node_modules
 plan.md
 site
+# Your own settings for docker-compose.yml (copied from example.env)
+.env

@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity · Jhola</title>
+<link rel="icon" href="/ui/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/ui/apple-touch-icon.png">
+<link rel="manifest" href="/ui/manifest.webmanifest">
+<meta name="theme-color" content="#14532d">
+<script src="/ui/theme.js"></script>
+<!-- Activity (mockups docs/mockups/2026-11-30-activity-log-*.png): every run by day, what it checked. -->
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; color: var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; }
+  a { color: var(--accent); }
+  :root { --flag: #6D28D9; --retry: #B45309; --skip: #4B5B53; }
+  [data-theme="dark"] { --flag: #C4B5FD; --retry: #F6C25B; --skip: #A9BDB2; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+  header h1.brand { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 19px; font-weight: 800; }
+  header h1.brand a { display: flex; align-items: center; gap: 8px; color: var(--brand); text-decoration: none; }
+  header nav { margin-left: auto; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  :where(.app) header nav a[aria-current="page"] { background: var(--btn); color: var(--btn-ink); }
+  .back, .phonetitle { display: none; }
+
+  .titlerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 6px 4px 10px; }
+  .titlerow h2 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+  .titlerow .lede { color: var(--dim); margin: 0; flex: 1 1 300px; }
+  .daypick { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  .round { width: 44px; height: 44px; padding: 0 !important; display: inline-grid; place-items: center; }
+  .round svg { width: 18px; height: 18px; }
+  .daybtn { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 999px;
+            background: var(--wash); border: 1.5px solid var(--line-strong); font-weight: 800; cursor: pointer; }
+  .daybtn svg { width: 18px; height: 18px; flex: none; }
+  .daybtn input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+  .daybtn:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  .status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px !important; margin-bottom: 10px; }
+  .status .now, .status .next { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .status .next { flex: 1 1 360px; border-left: 1px solid var(--line); padding-left: 14px; }
+  .status .more { margin-left: auto; font-weight: 800; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ok); display: inline-grid; place-items: center; flex: none; }
+  .dot::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); }
+  .dot.run { border-color: var(--warn); } .dot.run::after { background: var(--warn); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  @media (prefers-reduced-motion: reduce) { .dot.run::after { animation: none; } }
+
+  .filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 4px; border-radius: 999px; background: var(--glass); border: 1px solid var(--rim); box-shadow: var(--shadow); }
+  .chips button { background: transparent; color: var(--text); border: 1.5px solid transparent; min-height: 44px; padding: 0 16px; font-weight: 800; font-size: 13px; }
+  .chips button b { font-variant-numeric: tabular-nums; margin-left: 4px; font-weight: 800; }
+  .chips button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+  .chips button.prob { border-color: color-mix(in srgb, var(--warn) 60%, transparent); color: var(--warn); }
+  .chips button.prob[aria-pressed="true"] { background: var(--warn); color: var(--bg); border-color: var(--warn); }
+  .chips button.prob svg { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; margin-left: auto; color: var(--dim); font-size: 13px; }
+
+  .ico { width: 16px; height: 16px; flex: none; vertical-align: -3px; }
+  .w { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; white-space: nowrap; }
+  .w.done { color: var(--ok-ink); } .w.partly { color: var(--warn); } .w.failed { color: var(--bad-ink); }
+  .w.skipped { color: var(--skip); } .w.retried { color: var(--retry); } .w.flagged { color: var(--flag); }
+  .w.running, .w.queued { color: var(--accent-strong); }
+
+  .daypanel { padding: 0 !important; overflow: hidden; }
+  .dayhead { padding: 12px 18px 8px; border-bottom: 1px solid var(--line); }
+  .dayhead .l1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .dayhead h3 { margin: 0; font-size: 17px; }
+  .dayhead .counts { margin-left: auto; display: flex; gap: 12px; flex-wrap: wrap; }
+  .dayhead .common { margin: 4px 0 0; font-size: 13px; color: var(--dim); }
+  .dayhead .common b { color: var(--text); }
+  .cols, .rowbtn { display: grid; grid-template-columns: 54px 96px 86px minmax(0, 1fr) 118px 24px; gap: 10px; align-items: center; }
+  .cols { padding: 10px 18px 6px; font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--dim); text-transform: uppercase; border-bottom: 1px solid var(--line); }
+  .cols span:nth-child(5) { grid-column: 5 / 7; }
+  ol.rows { list-style: none; margin: 0; padding: 0; }
+  ol.rows > li { border-bottom: 1px solid var(--line); }
+  .rowbtn { width: 100%; text-align: left; background: transparent !important; color: var(--text) !important; border: 0 !important; border-radius: 0 !important;
+            padding: 9px 18px !important; font: inherit !important; min-height: 44px; cursor: pointer; }
+  .rowbtn:hover { background: var(--hover) !important; }
+  .rowbtn[aria-expanded="true"] { background: var(--banner-ok) !important; }
+  .rowbtn .t { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rowbtn .took { color: var(--dim); font-variant-numeric: tabular-nums; }
+  .rowbtn .what { overflow-wrap: anywhere; }
+  .rowbtn .chev { width: 18px; height: 18px; transition: transform .15s; }
+  .rowbtn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .badge { display: inline-block; padding: 1px 8px; border-radius: 6px; font-size: 12px; font-weight: 800; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
+  .badge.offers { background: var(--banner-warn); color: var(--warn); border-color: transparent; }
+  .badge.schedule, .badge.scheduled-add { background: var(--banner-ok); color: var(--ok-ink); border-color: transparent; }
+  .badge.manual, .badge.ai { background: var(--banner-info); color: var(--accent-strong); border-color: transparent; }
+  [data-theme="dark"] .badge.manual, [data-theme="dark"] .badge.ai { color: #8AB4FF; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 7px; border: 1.5px dashed var(--accent-strong); border-radius: 999px; color: var(--accent-strong); font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+  [data-theme="dark"] .tag { color: #8AB4FF; border-color: #8AB4FF; }
+  .kids { color: var(--dim); font-size: 12.5px; }
+  .empty { padding: 18px; color: var(--dim); }
+
+  .detail { margin: 0 12px 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .dhead .h { flex: 1 1 380px; }
+  .dhead .h b { font-size: 15px; }
+  .dhead .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .dhead .acts a, .dhead .acts button { min-height: 40px; display: inline-flex; align-items: center; }
+  a.btn { padding: 0 15px; border-radius: 999px; font-weight: 800; text-decoration: none; color: var(--text); background: var(--wash); border: 1.5px solid var(--line-strong); }
+  .note { margin: 6px 0 0; color: var(--dim); font-size: 13px; }
+  .dgrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, .8fr); gap: 18px; margin-top: 10px; }
+  .dgrid h4 { margin: 10px 0 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); }
+  .dgrid h4:first-child { margin-top: 0; }
+  ul.checks { list-style: none; margin: 0; padding: 0; }
+  ul.checks li { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; padding: 2px 0; font-size: 13px; }
+  ul.checks li .x { overflow-wrap: anywhere; }
+  ul.checks li .x b { margin-right: 4px; }
+  ul.why { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  ul.why b { margin-right: 4px; }
+  ul.checks li.grp { display: none; }
+  dl.res { margin: 0; font-size: 13px; }
+  dl.res div { margin-bottom: 6px; } dl.res dt { display: inline; font-weight: 800; margin-right: 4px; } dl.res dd { display: inline; margin: 0; }
+  .raw { margin: 10px 0 0; padding: 8px 10px; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--cell); font: 12px/1.5 ui-monospace, Menlo, monospace; list-style: none; }
+  .raw li { overflow-wrap: anywhere; }
+  .kidline { margin-top: 2px; }
+
+  .tabbar { display: none; }
+  @media (max-width: 700px) {
+    .wrap { padding: 10px; }
+    header .brand, header nav { display: none; }
+    .back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px; border-radius: 999px; font-weight: 800; text-decoration: none; color: var(--text); background: var(--surface); border: 1.5px solid var(--line-strong); }
+    .back svg { width: 16px; height: 16px; }
+    .phonetitle { display: block; margin: 0; font-size: 19px; font-weight: 800; }
+    .titlerow h2, .titlerow .lede { display: none; }
+    .titlerow { margin: 0 0 8px; }
+    .daypick { width: 100%; justify-content: space-between; order: 3; }
+    .daybtn { background: transparent; border-color: transparent; }
+    .status .now { display: none; }
+    .status .next { border-left: 0; padding-left: 0; font-size: 13px; }
+    .status .more { margin-left: 0; }
+    .filters { flex-wrap: nowrap; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; padding: 2px; background: transparent; border: 0; box-shadow: none; }
+    .hidephone { display: none; }
+    .chips button { flex: none; border-color: var(--line-strong); background: var(--surface); }
+    .chips button.prob { order: -1; }
+    .chips button[data-f="all"] { order: -2; }
+    .filters .legend { display: none; }
+    .daypanel { background: transparent !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .dayhead { border: 0; text-align: center; padding: 4px 6px 8px; }
+    .dayhead .l1 { justify-content: center; }
+    .dayhead h3 { display: none; }
+    .dayhead .counts { margin: 0; width: 100%; justify-content: center; font-size: 13px; }
+    .dayhead .common { display: none; }
+    .cols { display: none; }
+    ol.rows > li { border: 1px solid var(--rim); border-radius: 16px; background: var(--surface); margin-bottom: 8px; box-shadow: var(--shadow); overflow: hidden; }
+    .rowbtn { grid-template-columns: auto auto minmax(0, 1fr) auto 20px; grid-template-areas: "t b k r c" "w w w w w"; gap: 4px 8px; padding: 10px 12px !important; }
+    .rowbtn .t { grid-area: t; } .rowbtn .b { grid-area: b; } .rowbtn .took { grid-area: k; } .rowbtn .r { grid-area: r; } .rowbtn .c { grid-area: c; }
+    .rowbtn .what { grid-area: w; font-size: 13.5px; }
+    .rowbtn[aria-expanded="true"] { background: transparent !important; }
+    .detail { margin: 0 10px 10px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
+    .dhead .h { display: none; }
+    .dhead { order: 9; }
+    .detail { display: flex; flex-direction: column; }
+    .dhead .acts { width: 100%; }
+    .dhead .acts a, .dhead .acts button { min-height: 44px; }
+    .dgrid { grid-template-columns: 1fr; gap: 4px; }
+    ul.checks li { grid-template-columns: 78px minmax(0, 1fr); }
+    ul.checks li.each.done { display: none; }
+    ul.checks li.grp { display: grid; }
+    body { padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+    .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 40; gap: 3px; padding: 5px;
+              border: 1px solid var(--rim); border-radius: 22px; background: var(--glass-strong); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: var(--shadow-lg); }
+    .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 50px; border-radius: 16px; color: var(--dim); font: 800 11px/1.2 system-ui, sans-serif; text-decoration: none; }
+    .tabbar svg { width: 22px; height: 22px; }
+    .tabbar a.on { color: var(--btn-ink); background: var(--btn); }
+  }
+</style>
+<link rel="stylesheet" href="/ui/theme.css">
+</head>
+<body class="app">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-partly" viewBox="0 0 24 24"><path d="M12 2.5 22.5 21h-21z" fill="currentColor"/><path d="M12 9v5.5M12 17.6v.2" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-failed" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="m8.5 8.5 7 7m0-7-7 7" stroke="var(--bg)" stroke-width="2.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-skipped" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M7.5 12h9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-retried" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="8" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 9.5v4.5l3 2M9.5 2.5h5M12 2.5v3" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-flagged" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="currentColor"/><path d="M9 17V7h7l-1.5 2.5L16 12H9" fill="none" stroke="var(--bg)" stroke-width="2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-running" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 7v5l3 2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+</svg>
+<nav class="tabbar" aria-label="Sections">
+  <a href="/" class="on" aria-label="Compare (Activity opens from here)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 8h18l-2 12H5z"/><path d="M8 8a4 4 0 0 1 8 0"/></svg>Compare</a>
+  <a href="/#q"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>Prices</a>
+  <a href="/#deals"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg>Deals</a>
+  <a href="/settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</a>
+</nav>
+<div class="wrap">
+  <header>
+    <a class="back" href="/"><svg class="ico" aria-hidden="true"><use href="#i-prev"/></svg>Compare</a>
+    <h1 class="phonetitle">Activity</h1>
+    <h1 class="brand"><a href="/"><img src="/ui/icon.svg" alt="" width="30" height="30"><span>Jhola</span></a></h1>
+    <nav aria-label="Main"><span id="themetoggle"></span><a href="/">Compare</a><a href="/activity" aria-current="page">Activity</a><a href="/guide">Guide</a><a href="/settings">Settings &amp; schedule</a></nav>
+  </header>
+
+  <div class="titlerow">
+    <h2 id="pagetitle">Activity</h2>
+    <p class="lede">What every run checked, newest first. Kept with the job history.</p>
+    <div class="daypick" role="group" aria-label="Day">
+      <button type="button" class="secondary round" id="prev" aria-label="Previous day"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <label class="daybtn"><svg aria-hidden="true"><use href="#i-cal"/></svg><span id="daylabel">Today</span><input type="date" id="dayinput" aria-label="Pick a day"></label>
+      <button type="button" class="secondary round" id="next" aria-label="Next day"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+    </div>
+  </div>
+
+  <div class="panel status" id="status" role="status" aria-live="polite">
+    <span class="now" id="now"></span>
+    <span class="next" id="nextline"></span>
+    <a class="more" href="/settings">Schedules ›</a>
+  </div>
+
+  <div class="filters">
+    <div class="chips glass" role="group" aria-label="Show" id="chips">
+      <button type="button" data-f="all" aria-pressed="true">All <b id="c-all"></b></button>
+      <button type="button" data-f="searches" aria-pressed="false">Searches <b id="c-searches"></b></button>
+      <button type="button" data-f="sweeps" aria-pressed="false">Sweeps <b id="c-sweeps"></b></button>
+      <button type="button" data-f="offers" aria-pressed="false">Offers <b id="c-offers"></b></button>
+      <button type="button" data-f="ai" aria-pressed="false">AI <b id="c-ai"></b></button>
+      <button type="button" data-f="problems" class="prob" aria-pressed="false"><svg aria-hidden="true"><use href="#i-partly"/></svg>Problems only <b id="c-problems"></b></button>
+    </div>
+    <div class="legend" aria-label="What the result words mean">Result:
+      <span class="w done"><svg class="ico" aria-hidden="true"><use href="#i-done"/></svg>Done</span>
+      <span class="w partly"><svg class="ico" aria-hidden="true"><use href="#i-partly"/></svg>Partly</span>
+      <span class="w failed"><svg class="ico" aria-hidden="true"><use href="#i-failed"/></svg>Failed</span>
+      <span class="w skipped"><svg class="ico" aria-hidden="true"><use href="#i-skipped"/></svg>Skipped</span>
+    </div>
+  </div>
+
+  <section class="panel daypanel" aria-labelledby="dayh">
+    <div class="dayhead">
+      <div class="l1"><h3 id="dayh">Today</h3><span id="daystats" class="muted"></span><span class="counts" id="daycounts"></span></div>
+      <p class="common" id="common" hidden></p>
+    </div>
+    <div class="cols" aria-hidden="true"><span>Time</span><span>Started by</span><span>Took</span><span>What it did</span><span>Result</span></div>
+    <ol class="rows" id="rows" aria-labelledby="dayh"></ol>
+    <p class="empty" id="empty" hidden>No runs on this day.</p>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const WORDS = { done: 'Done', partly: 'Partly', failed: 'Failed', skipped: 'Skipped', retried: 'Retried', flagged: 'Flagged', running: 'Running', queued: 'Waiting' };
+const ICON = { running: 'running', queued: 'running' };
+const word = (r) => `<span class="w ${esc(r)}"><svg class="ico" aria-hidden="true"><use href="#i-${ICON[r] ?? r}"/></svg>${esc(WORDS[r] ?? r)}</span>`;
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const params = new URLSearchParams(location.search);
+let DAY = /^\d{4}-\d{2}-\d{2}$/.test(params.get('day') ?? '') ? params.get('day') : null;
+let FILTER = params.get('filter') || 'all';
+let OPEN = params.get('open') ? Number(params.get('open')) : null;
+let DATA = null;
+const details = new Map(); // job id -> detail
+const expanded = new Set();
+
+const shift = (day, k) => { const d = new Date(`${day}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + k); return d.toISOString().slice(0, 10); };
+function dayName(day, today) {
+  const d = new Date(`${day}T12:00:00Z`);
+  const s = `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`;
+  if (day === today) return `Today · ${s}`;
+  if (day === shift(today, -1)) return `Yesterday · ${s}`;
+  return s;
+}
+const tz = () => DATA?.timezone || undefined;
+function hm(iso, secs = false) {
+  if (!iso) return '';
+  return new Intl.DateTimeFormat('en-GB', { timeZone: tz(), hour: '2-digit', minute: '2-digit', ...(secs ? { second: '2-digit' } : {}), hourCycle: 'h23' }).format(new Date(iso));
+}
+function dur(ms) {
+  if (!(ms >= 0)) return '–';
+  if (ms < 1000) return 'under 1 s';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m} min${s % 60 ? ` ${s % 60} s` : ''}` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+async function load() {
+  const q = new URLSearchParams({ filter: FILTER, ...(DAY ? { day: DAY } : {}) });
+  let res;
+  try { res = await fetch(`/api/activity?${q}`); } catch { $('empty').hidden = false; $('empty').textContent = 'The service is not answering. It retries in a moment.'; return; }
+  const body = await res.json();
+  if (!res.ok) { $('empty').hidden = false; $('empty').textContent = body.error || 'Could not load the activity.'; return; }
+  DATA = body;
+  DAY = body.day;
+  render();
+}
+
+function renderStatus() {
+  const n = DATA.now ?? {};
+  const r = n.running;
+  const last = n.lastFinished;
+  $('now').innerHTML = r
+    ? `<span class="dot run" aria-hidden="true"></span><b>Running: ${esc(r.badge)} #${esc(r.id)}</b>${r.startedAt ? ` since ${esc(hm(r.startedAt))}` : ''}${n.queued ? ` · ${n.queued} waiting` : ''}`
+    : `<span class="dot" aria-hidden="true"></span><b>Nothing running</b>${last ? ` · last run finished ${esc(hm(last.finishedAt))} (${esc(last.title)})` : ''}`;
+  const nx = DATA.next ?? {};
+  const list = [
+    nx.sweep && { what: 'sweep', ...nx.sweep },
+    nx.offers && { what: 'offers', ...nx.offers },
+    ...(nx.schedules ?? []).map((s) => ({ what: s.name, ...s })),
+    nx.scheduledAdds && { what: 'scheduled add', ...nx.scheduledAdds },
+  ].filter(Boolean).sort((a, b) => a.at.localeCompare(b.at));
+  $('nextline').innerHTML = list.length
+    ? `<b>Next: ${esc(list[0].what)} at ${esc(list[0].text)}</b>${list.slice(1).map((x) => ` · ${esc(x.what)} ${esc(x.text)}`).join('')}`
+    : '<b>Next:</b> nothing scheduled';
+}
+
+function render() {
+  const today = DATA.today;
+  const name = dayName(DATA.day, today);
+  $('daylabel').textContent = name;
+  $('dayinput').value = DATA.day;
+  $('dayinput').max = today;
+  $('next').disabled = DATA.day >= today;
+  $('dayh').textContent = name;
+  renderStatus();
+  for (const [f, n] of Object.entries(DATA.counts)) { const el = $(`c-${f}`); if (el) el.textContent = n; }
+  document.querySelectorAll('#chips button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === DATA.filter)));
+  $('daystats').innerHTML = `<b>${DATA.runs} run${DATA.runs === 1 ? '' : 's'}</b> · ${DATA.pricesSaved} prices saved <span class="hidephone">· times are when a run started</span>`;
+  const r = DATA.results;
+  $('daycounts').innerHTML = ['done', 'partly', 'failed', 'skipped'].filter((k) => r[k]).map((k) => `<span class="w ${k}"><svg class="ico" aria-hidden="true"><use href="#i-${k}"/></svg>${r[k]} ${k}</span>`).join('');
+  $('common').hidden = !DATA.commonProblems.length;
+  $('common').innerHTML = `<b>Most common problems${DATA.day === today ? ' today' : ''}:</b> ${DATA.commonProblems.map((p) => `${esc(p.text)} (${p.runs} run${p.runs === 1 ? '' : 's'})`).join(' · ')}`;
+  $('empty').hidden = DATA.rows.length > 0;
+  $('empty').textContent = DATA.filter === 'all' ? 'No runs on this day.' : 'Nothing of this kind on this day.';
+  $('rows').innerHTML = DATA.rows.map(rowHtml).join('');
+  for (const id of expanded) { const row = findRow(id); if (row) openRow(id, false); }
+  if (OPEN != null) { const id = OPEN; OPEN = null; if (findRow(id)) { openRow(id, true); } }
+}
+
+const findRow = (id) => DATA?.rows.find((r) => String(r.id) === String(id));
+const badge = (r) => `<span class="badge ${esc(r.trigger === 'ai-labels' || r.trigger === 'same-product' || r.trigger === 'offer-rules' ? 'ai' : r.trigger)}">${esc(r.badge)}</span>`;
+
+function rowHtml(r) {
+  const kids = (r.children ?? []).length ? `<span class="kids"> · then ${r.children.map((c) => `${esc(c.title)}: ${esc(c.result === 'done' ? WORDS.done.toLowerCase() : WORDS[c.result] ?? c.result)}`).join(', ')}</span>` : '';
+  const isNew = r.kind === 'skip' ? '<span class="tag">new</span>' : '';
+  const parent = DATA.filter !== 'all' && r.parentId ? `<span class="kids">${esc(r.startedByText)} · </span>` : '';
+  return `<li id="row-${esc(r.id)}">
+    <button type="button" class="rowbtn" aria-expanded="false" aria-controls="d-${esc(r.id)}" data-id="${esc(r.id)}">
+      <span class="t">${esc(hm(r.at))}</span>
+      <span class="b">${badge(r)}</span>
+      <span class="took">${esc(r.took)}</span>
+      <span class="what">${parent}${esc(r.outcome)}${isNew}${kids}</span>
+      <span class="r">${word(r.result)}</span>
+      <span class="c"><svg class="chev" aria-hidden="true"><use href="#i-chev"/></svg></span>
+    </button>
+    <div class="detail" id="d-${esc(r.id)}" hidden></div>
+  </li>`;
+}
+
+$('rows').addEventListener('click', (e) => {
+  const b = e.target.closest('.rowbtn');
+  if (b) {
+    const id = b.dataset.id;
+    if (b.getAttribute('aria-expanded') === 'true') closeRow(id); else openRow(id, false);
+    return;
+  }
+  const raw = e.target.closest('[data-raw]');
+  if (raw) {
+    const list = $(`raw-${raw.dataset.raw}`);
+    list.hidden = !list.hidden;
+    raw.setAttribute('aria-expanded', String(!list.hidden));
+  }
+});
+
+function closeRow(id) {
+  expanded.delete(String(id));
+  const b = document.querySelector(`.rowbtn[data-id="${CSS.escape(String(id))}"]`);
+  b?.setAttribute('aria-expanded', 'false');
+  const d = $(`d-${id}`); if (d) d.hidden = true;
+}
+
+async function openRow(id, scroll) {
+  expanded.add(String(id));
+  const b = document.querySelector(`.rowbtn[data-id="${CSS.escape(String(id))}"]`);
+  const box = $(`d-${id}`);
+  if (!b || !box) return;
+  b.setAttribute('aria-expanded', 'true');
+  box.hidden = false;
+  const r = findRow(id);
+  if (r.kind === 'skip') { box.innerHTML = skipDetail(r); }
+  else {
+    if (!details.has(String(id)) || r.status === 'running' || r.status === 'queued') {
+      box.innerHTML = '<p class="note">Loading what it checked…</p>';
+      try { const res = await fetch(`/api/activity/${id}`); if (res.ok) details.set(String(id), await res.json()); } catch { /* shown below */ }
+    }
+    const d = details.get(String(id));
+    box.innerHTML = d ? jobDetail(d) : '<p class="note">Could not load this run.</p>';
+  }
+  if (scroll) b.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
+const checkLi = (c, cls = 'each') => `<li class="${cls} ${esc(c.status)}">${word(c.status)}<span class="x"><b>${esc(c.who ?? c.what)}</b>${esc(c.text)}</span></li>`;
+
+function skipDetail(r) {
+  const checks = r.checks ?? [];
+  return `<div class="dhead"><div class="h"><b>Sweep · not started</b> · ${esc(hm(r.at, true))}</div></div>
+    <div class="dgrid"><div>
+      <h4>What it checked before starting</h4>
+      ${checks.length ? `<ul class="checks">${checks.map((c) => checkLi(c)).join('')}</ul>` : '<p class="note">Nothing more was recorded.</p>'}
+    </div><div><h4>When it looks again</h4><p class="note">${r.nextAt ? `${esc(hm(r.nextAt))}. ` : ''}Only reasons that hold a sweep back get a row; waiting a minute or two behind another job does not.</p></div><div></div></div>`;
+}
+
+const PROFILES = { 'chrome-profile': 'the shared Chrome', bigbasket: 'BigBasket’s own' };
+function profileName(b) {
+  const p = b.profile ?? 'a browser';
+  const m = /^([a-z_]+)-a(\d)$/.exec(p);
+  const name = PROFILES[p] ?? (m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${['', 'first', 'second', 'third'][Number(m[2])] ?? 'another'} account` : p);
+  return `${name}${b.headed ? ' (headed)' : ''}`;
+}
+
+function resourcesHtml(x) {
+  if (!x) return '<p class="note">Not measured: this run was recorded before resources were, or the service can’t read them here.</p>';
+  const nm = 'not measured';
+  return `<dl class="res">
+    <div><dt>Browsers</dt><dd>${x.browsersOpened == null ? nm : x.browsersOpened ? `${x.browsersOpened} in use: ${x.browsers.map(profileName).map(esc).join(', ')}` : 'none'}</dd></div>
+    <div><dt>Chrome open</dt><dd>${x.browserSeconds == null ? nm : `${esc(dur(x.browserSeconds * 1000))} of this run`}</dd></div>
+    <div><dt>Peak CPU</dt><dd>${x.peakCores == null ? nm : `${x.peakCores}${x.cores ? ` of ${x.cores}` : ''} cores${x.avgCores != null ? ` (about ${x.avgCores} on average)` : ''}`}</dd></div>
+    <div><dt>Peak RAM</dt><dd>${x.peakMB == null ? nm : x.peakMB >= 1024 ? `${(x.peakMB / 1024).toFixed(1)} GB` : `${x.peakMB} MB`}</dd></div>
+  </dl><p class="note">Sampled every ${Math.round((x.intervalMs ?? 3000) / 1000)} s while the run was current (${x.samples} samples).</p>`;
+}
+
+function jobDetail(d) {
+  const det = d.details ?? {};
+  const search = ['manual', 'schedule', 'sweep'].includes(d.trigger);
+  const checks = det.checks ?? [];
+  const done = checks.filter((c) => c.status === 'done');
+  const group = search && done.length > 1
+    ? `<li class="grp done">${word('done')}<span class="x"><b>${done.length} sites</b>${esc(done.map((c) => `${c.who} ${c.found != null ? `${c.found}/${c.total}` : ''}`.trim()).join(' · '))}</span></li>` : '';
+  const head = `<b>${esc(d.title)}</b> · ${esc(hm(d.startedAt || d.at, true))}${d.finishedAt ? ` → ${esc(hm(d.finishedAt, true))}` : ''} · ${esc(d.startedByText)}${det.cheapest ? ` · <b>cheapest: ${esc(det.cheapest.label)} ₹${esc(det.cheapest.total)}</b>` : ''}`;
+  const waited = d.waitedMs > 5000 && d.ahead ? `<p class="note">Waited ${esc(dur(d.waitedMs))} behind ${esc(d.ahead.trigger)} #${esc(d.ahead.id)}.</p>` : '';
+  const legacy = d.legacy ? `<p class="note"><span class="tag">${esc(d.legacyNote)}</span> Built from the job list${d.hasFile ? ' and its saved result' : ''}: why it started, retries, waits and resources were not kept then.</p>` : '';
+  const why = det.why?.length ? `<h4>Why ${det.why.length === 1 ? 'this product' : `these ${det.why.length} products`}</h4><ul class="why">${det.why.map((w) => `<li><b>${esc(w.item)}</b>${esc(w.text)}</li>`).join('')}</ul>` : '';
+  const searchedHead = search
+    ? `Searched · ${det.sites ?? 0} site${det.sites === 1 ? '' : 's'}, ${checks.length} check${checks.length === 1 ? '' : 's'}${det.total ? ` · ${det.found}/${det.total} found` : ''}`
+    : d.trigger === 'scheduled-add' ? `Checked${det.account ? ` · ${esc(det.account)}` : ''}` : 'Checked';
+  const checksHtml = checks.length ? `<h4>${searchedHead}</h4><ul class="checks">${group}${checks.map((c) => checkLi(c)).join('')}</ul>` : det.error ? `<h4>What went wrong</h4><p class="note">${esc(det.error)}</p>` : '';
+  const kids = (d.children ?? []).map((c) => ({ status: c.result, who: c.title, text: c.outcome }));
+  const after = [...(det.after ?? []), ...kids];
+  const afterHtml = after.length ? `<h4>${search ? 'After the search' : 'After this run'}</h4><ul class="checks">${after.map((c) => checkLi(c)).join('')}</ul>` : '';
+  const parent = d.parent ? `<p class="note">Queued after <a href="?day=${esc(DATA.day)}&amp;open=${esc(d.parent.id)}">${esc(d.parent.title)}</a>.</p>` : '';
+  const events = d.events ?? [];
+  const raw = events.map((e) => `<li>${esc(hm(e.at, true))} ${esc(e.site ?? '')}${e.account ? ` (${esc(e.account)})` : ''} ${esc(e.type)}${e.query ? ` “${esc(e.query)}”` : ''}${e.index ? ` ${e.index}/${e.total}` : ''}${e.kind ? ` ${esc(e.kind)}` : ''}${e.waitMs ? ` ${Math.round(e.waitMs / 1000)} s` : ''}${e.reason ? ` (${esc(e.reason)})` : ''}${e.message ? `: ${esc(e.message)}` : ''}${e.error ? `: ${esc(e.error)}` : ''}${e.ok === true ? ' ok' : ''}</li>`).join('');
+  const acts = `<div class="acts">${d.hasResult ? `<a class="btn" href="/?job=${esc(d.id)}">Show on Compare</a>` : ''}<button type="button" class="secondary" data-raw="${esc(d.id)}" aria-expanded="false" aria-controls="raw-${esc(d.id)}"${events.length ? '' : ' disabled'}>Raw log · ${events.length} line${events.length === 1 ? '' : 's'}</button></div>`;
+  return `<div class="dhead"><div class="h">${head}</div>${acts}</div>${waited}${legacy}${parent}
+    <div class="dgrid">
+      <div>${why}${checksHtml}</div>
+      <div>${afterHtml}</div>
+      <div><h4>Resources used</h4>${resourcesHtml(d.resources)}</div>
+    </div>
+    <ol class="raw" id="raw-${esc(d.id)}" hidden aria-label="Raw log">${raw}${det.eventsDropped ? `<li>… ${det.eventsDropped} more not kept</li>` : ''}</ol>`;
+}
+
+function go(day) {
+  DAY = day;
+  const u = new URL(location.href);
+  u.searchParams.set('day', day);
+  u.searchParams.delete('open');
+  if (FILTER !== 'all') u.searchParams.set('filter', FILTER); else u.searchParams.delete('filter');
+  history.replaceState(null, '', u);
+  expanded.clear();
+  load();
+}
+$('prev').addEventListener('click', () => go(shift(DATA?.day ?? DAY, -1)));
+$('next').addEventListener('click', () => { if (DATA && DATA.day < DATA.today) go(shift(DATA.day, 1)); });
+$('dayinput').addEventListener('change', (e) => { if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) go(e.target.value); });
+$('chips').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]');
+  if (!b) return;
+  FILTER = b.dataset.f;
+  go(DATA?.day ?? DAY);
+});
+
+// Live: a finished or queued job reloads today's list (open rows stay open).
+let reloadTimer = null;
+function soon() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() => { details.clear(); load(); }, 1500); }
+function connect() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('done', () => { if (!DATA || DATA.day === DATA.today) soon(); });
+  es.addEventListener('job', () => { if (!DATA || DATA.day === DATA.today) soon(); });
+  es.onerror = () => { es.close(); setTimeout(connect, 5000); };
+}
+load().then(connect);
+</script>
+</body>
+</html>
