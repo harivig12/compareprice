@@ -154,7 +154,8 @@ test('a 07:00 schedule fires once across the 07:00 tick and not again', async (t
   clock = ist('07:00:20');
   sched.tick();
   assert.equal(queue.enqueued.length, 1, 'fires in the window containing 07:00');
-  assert.deepEqual(queue.enqueued[0], { items: 'onion 1kg', sites: ['instamart', 'bigbasket'], trigger: 'schedule' });
+  // meta: what started it, for the Activity view (src/activity.js).
+  assert.deepEqual(queue.enqueued[0], { items: 'onion 1kg', sites: ['instamart', 'bigbasket'], trigger: 'schedule', meta: { by: 'schedule', schedule: { name: 'deals', time: '07:00' } } });
   clock = ist('07:00:50');
   sched.tick();
   assert.equal(queue.enqueued.length, 1, 'does not fire again');

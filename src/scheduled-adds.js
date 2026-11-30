@@ -195,13 +195,19 @@ export function startAddSchedule({ queue, dataDir, getConfig, store = queue.stor
     try { state = readAdds(dataDir); } catch (err) { log(`scheduled-add: could not read the list: ${err.message}`); return; }
     const tz = getConfig().timezone || 'UTC';
     const byAccount = new Map();
+    const times = new Map();
     for (const d of dueBetween(state, from, cur, tz)) {
       if (!claim(`add|${d.key}|${d.entry.id}|${d.day}|${d.entry.time}`)) continue;
       const k = `${d.key}|${d.day}`;
       byAccount.set(k, { key: d.key, day: d.day, ids: [...(byAccount.get(k)?.ids ?? []), d.entry.id] });
+      // For the Activity view only (not part of the job's data).
+      const m = (times.get(k) ?? { time: d.entry.time, names: [] });
+      m.names.push(d.entry.name);
+      times.set(k, m);
     }
-    for (const job of byAccount.values()) {
-      const id = queue.enqueue({ items: '', sites: [job.key.split(':')[0]], trigger: 'scheduled-add', data: job });
+    for (const [k, job] of byAccount) {
+      const m = times.get(k);
+      const id = queue.enqueue({ items: '', sites: [job.key.split(':')[0]], trigger: 'scheduled-add', data: job, meta: { by: 'scheduled-add', time: m?.time, account: job.key, names: m?.names } });
       log(`scheduled-add: job ${id} queued for ${job.key} (${job.ids.length} item${job.ids.length > 1 ? 's' : ''})`);
     }
   }

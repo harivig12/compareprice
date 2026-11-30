@@ -39,7 +39,7 @@ test('queues one offer check at 07:00 and one at 18:00, each once', () => {
     assert.equal(r.jobs.length, 0, 'nothing before 07:00');
     r.at('2026-11-24T01:30:10Z'); // 07:00:10
     assert.equal(r.jobs.length, 1);
-    assert.deepEqual(r.jobs[0], { items: '', sites: null, trigger: 'offers' });
+    assert.deepEqual(r.jobs[0], { items: '', sites: null, trigger: 'offers', meta: { by: 'offer-time', time: '07:00' } });
     r.at('2026-11-24T01:30:40Z');
     r.at('2026-11-24T05:00:00Z'); // 10:30
     assert.equal(r.jobs.length, 1, 'not again the same morning');

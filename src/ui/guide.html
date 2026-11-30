@@ -401,8 +401,8 @@ node src/cli.js serve</pre>
       <article class="step surface">
         <span class="n">7</span>
         <div>
-          <h3>See recent runs</h3>
-          <p><b>Recent runs</b> at the bottom lists the last ten jobs, whether started by you, a schedule or the sweep, with their status and errors. You can follow a scheduled run there as it happens.</p>
+          <h3>See what ran</h3>
+          <p>The <b>Activity</b> card at the bottom shows the last three runs (yours, a schedule's or the sweep's), what is running now and what runs next. <b>See all activity</b> opens the Activity page: every run of a day, what it checked, why a sweep was skipped, and the raw log. The old ten-job table is still there under <b>Job table</b>.</p>
         </div>
       </article>
       <article class="step surface">
@@ -575,7 +575,7 @@ node src/cli.js serve</pre>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>"Could not start Chrome"</summary><p>Chrome is installed but the service didn't find it. Set <code>CHROME_PATH</code> to it, for example on Windows: <code>setx CHROME_PATH "C:\Program Files\Google\Chrome\Application\chrome.exe"</code>. Then restart the service.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>The phone can't open the page</summary><p>Check that the phone and computer are on the same Wi-Fi, that the service listens on <code>0.0.0.0</code> (or Docker publishes <code>7777:7777</code>), and that the firewall allows port 7777 on private networks.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>Everything says "no saved price"</summary><p>Nothing has been checked for those items yet. Press <b>Get fresh prices</b> once, or wait for the next scheduled run or sweep.</p></details>
-      <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>A run sits in "queued"</summary><p>Only one job runs at a time, so it's waiting for the one ahead of it. <b>Recent runs</b> shows what's running, and <b>Stop</b> cancels it.</p></details>
+      <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>A run sits in "queued"</summary><p>Only one job runs at a time, so it's waiting for the one ahead of it. The <b>Activity</b> card shows what's running, and <b>Stop</b> cancels it.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>Did today's scheduled runs happen?</summary><p>Run <code>node scripts/verify-runs.js</code>. Every finished run is also written to <code>results/runs.jsonl</code> in the data folder.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>A price looks wrong</summary><p>Prices far from what other sites charge are left out automatically and listed under <b>Price check</b>. A cell marked <b>?</b> is a weak name match, so check the product name in it.</p></details>
     </div>

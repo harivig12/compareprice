@@ -28,6 +28,10 @@ import { JobQueue } from './jobs.js';
 import { loadConfig, saveConfig, validateConfig, completeConfig } from './config.js';
 import { SITES } from './engine/sites/index.js';
 import { CATEGORIES, canonicalQuery, describeQuery, listProducts, productsMatching } from './catalog.js';
+import { createActivityView, nextRuns, FILTERS } from './activity-view.js';
+import { BADGES } from './activity.js';
+import { wallClock } from './scheduler.js';
+import { offerTimes } from './offer-schedule.js';
 
 const DEFAULT_PORT = 7777;
 const PORT_ATTEMPTS = 10;
@@ -35,6 +39,7 @@ const MAX_BODY = 256 * 1024;
 const KEEP_RESULTS = 20;
 const SETTINGS_FILE = join(PKG_ROOT, 'src', 'ui', 'settings.html');
 const GUIDE_FILE = join(PKG_ROOT, 'src', 'ui', 'guide.html');
+const ACTIVITY_FILE = join(PKG_ROOT, 'src', 'ui', 'activity.html');
 const UI_DIR = join(PKG_ROOT, 'src', 'ui');
 // Shared stylesheet, theme switch, home-screen icons and the web app manifest.
 // A fixed allow-list: no path from the request ever reaches the filesystem.
@@ -113,6 +118,7 @@ function html(res, file) {
  * @param {string} [opts.dataDir]
  * @param {{ status(): object, runOnce(o?: object): object, resume?(o: { site?: string, all?: boolean }): object }} [opts.sweep]
  *   catalogue sweep (src/sweep.js)
+ * @param {{ liveEvents(id: number): object[]|null }} [opts.activity]  the activity recorder (src/activity.js), for a running job's events
  * @returns {Promise<{url: string, port: number, queue: JobQueue, close: () => Promise<void>}>}
  */
 export function startServer({
@@ -131,6 +137,7 @@ export function startServer({
   accounts = null,
   dataDir = DATA_DIR,
   sweep = null,
+  activity = null,
 } = {}) {
   const budget = () => limiter ?? getLimiter(getConfig().limits);
   let loginManager = login;
@@ -162,6 +169,14 @@ export function startServer({
     paused: (st.paused ?? []).map((p) => ({ site: p.site, label: SITES[p.site]?.label ?? p.site, until: p.until, strikes: p.strikes, reason: p.reason })),
   };
 
+  // Activity (src/activity-view.js): read-only over the jobs, job_activity and prices tables.
+  const accountNames = (site, id) => (id === 'main' ? 'Main' : accounts?.labels?.(site)?.names?.[id] ?? null);
+  let activityView = null;
+  const activityOf = () => (activityView ??= store?.db
+    ? createActivityView({ store, resultsDir: join(dataDir, 'results'), labelOf: (s) => SITES[s]?.label ?? s, accountName: accountNames })
+    : null);
+  const tzNow = () => getConfig().timezone || 'UTC';
+
   const onProgress = (jobId, event) => broadcast('progress', { jobId, event });
   const onDone = (jobId, outcome) => {
     const ok = !(outcome instanceof Error);
@@ -187,8 +202,8 @@ export function startServer({
   q.on('progress', onProgress);
   q.on('done', onDone);
 
-  function enqueue({ items, sites, trigger = 'manual', only, data }) {
-    const id = q.enqueue({ items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}) });
+  function enqueue({ items, sites, trigger = 'manual', only, data, meta }) {
+    const id = q.enqueue({ items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}), ...(meta ? { meta } : {}) });
     if (!store) jobs.set(id, { id, status: 'queued', trigger, sites: sites ?? [], createdAt: new Date().toISOString() });
     queueMicrotask(() => broadcast('job', jobInfo(id)));
     return id;
@@ -202,6 +217,7 @@ export function startServer({
       if (req.method === 'GET' && (path === '/' || path === '/index.html')) return html(res, PAGE_FILE);
       if (req.method === 'GET' && (path === '/settings' || path === '/settings.html')) return html(res, SETTINGS_FILE);
       if (req.method === 'GET' && (path === '/guide' || path === '/guide.html')) return html(res, GUIDE_FILE);
+      if (req.method === 'GET' && (path === '/activity' || path === '/activity.html')) return html(res, ACTIVITY_FILE);
       if (req.method === 'GET' && staticFor(path)) {
         const [file, type] = staticFor(path);
         res.writeHead(200, { 'content-type': type, 'cache-control': 'no-cache' });
@@ -245,9 +261,56 @@ export function startServer({
         return;
       }
 
+      // What every job checked, by day (docs/API.md "Activity").
+      if (req.method === 'GET' && path === '/api/activity') {
+        const view = activityOf();
+        if (!view) return json(res, 404, { error: 'Activity needs the history store (jhola serve).' });
+        const tz = tzNow();
+        const day = String(url.searchParams.get('day') ?? '').trim() || wallClock(new Date(), tz).day;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(`${day}T00:00:00Z`))) return json(res, 400, { error: 'day must be YYYY-MM-DD', field: 'day' });
+        const filter = String(url.searchParams.get('filter') ?? 'all');
+        if (!FILTERS.includes(filter)) return json(res, 400, { error: `filter must be one of: ${FILTERS.join(', ')}`, field: 'filter' });
+        const out = view.day({ day, filter, tz });
+        const cur = q.current();
+        const cfg = getConfig();
+        let adds = null;
+        let dueBetween = null;
+        try {
+          const sa = await import('./scheduled-adds.js');
+          adds = sa.readAdds(dataDir);
+          dueBetween = sa.dueBetween;
+        } catch { /* no scheduled adds */ }
+        let sweepStatus = null;
+        try { sweepStatus = sweep?.status?.() ?? null; } catch { /* the sweep is not running */ }
+        return json(res, 200, {
+          ...out,
+          today: wallClock(new Date(), tz).day,
+          now: {
+            running: cur ? { id: cur.id, trigger: cur.trigger, badge: BADGES[cur.trigger] ?? cur.trigger, startedAt: cur.startedAt ?? null } : null,
+            queued: q.pending().length,
+            lastFinished: view.lastFinished(),
+          },
+          next: nextRuns({ cfg, sweepStatus, adds, dueBetween, offerTimes }),
+        });
+      }
+      if (req.method === 'GET' && path.startsWith('/api/activity/')) {
+        const view = activityOf();
+        if (!view) return json(res, 404, { error: 'Activity needs the history store (jhola serve).' });
+        const id = Number(path.slice('/api/activity/'.length));
+        if (!Number.isInteger(id) || id <= 0) return json(res, 400, { error: 'Pass a job id: /api/activity/<jobId>' });
+        const out = view.job(id, { tz: tzNow(), liveEvents: activity?.liveEvents?.(id) ?? null });
+        if (!out) return json(res, 404, { error: `No job ${id}` });
+        return json(res, 200, { ...out, timezone: tzNow() });
+      }
+
       if (req.method === 'GET' && path === '/api/result') {
         const id = url.searchParams.get('jobId');
-        const result = id ? results.get(Number(id)) : (latestJobId != null ? results.get(latestJobId) : null) ?? loadLatest();
+        // An older job's result comes from its results file (kept for results.keepDays), read only.
+        const fromFile = () => {
+          const r = activityOf()?.savedResult(Number(id)) ?? null;
+          return r && Array.isArray(r.platforms) && !['offers', 'ai-labels', 'scheduled-add', 'mb-catalogue'].includes(r.kind) ? r : null;
+        };
+        const result = id ? results.get(Number(id)) ?? fromFile() : (latestJobId != null ? results.get(latestJobId) : null) ?? loadLatest();
         if (!result) {
           // 204 rather than an empty object: the page shows its empty state.
           res.writeHead(204, { 'cache-control': 'no-store' });
@@ -490,7 +553,7 @@ export function startServer({
             const cur = q.current();
             const queued = q.pending().find((j) => j.trigger === 'mb-catalogue') ?? (cur?.trigger === 'mb-catalogue' ? cur : null);
             if (queued) return json(res, 202, { jobId: queued.id, queued: true });
-            return json(res, 202, { jobId: enqueue({ items: '', sites: [site], trigger: 'mb-catalogue', data: { key: b.key } }), queued: Boolean(cur) });
+            return json(res, 202, { jobId: enqueue({ items: '', sites: [site], trigger: 'mb-catalogue', data: { key: b.key }, meta: { by: 'button', button: 'catalogue', account: b.key } }), queued: Boolean(cur) });
           }
           if (req.method === 'GET' && path === '/api/scheduled-adds/search') {
             // Only the catalogue already read (no call to the site from here).
@@ -543,7 +606,7 @@ export function startServer({
         const queued = q.pending().find((j) => j.trigger === 'offers') ?? (cur?.trigger === 'offers' ? cur : null);
         if (queued) return json(res, 202, { jobId: queued.id, queued: 0, already: true });
         const ahead = (cur ? 1 : 0) + q.pending().length;
-        const jobId = enqueue({ items: '', sites: Array.isArray(b.sites) && b.sites.length ? b.sites : undefined, trigger: 'offers' });
+        const jobId = enqueue({ items: '', sites: Array.isArray(b.sites) && b.sites.length ? b.sites : undefined, trigger: 'offers', meta: { by: 'button', button: 'check-offers' } });
         return json(res, 202, { jobId, queued: ahead });
       }
 
@@ -585,21 +648,21 @@ export function startServer({
           const cur = q.current();
           const queued = q.pending().find((j) => j.trigger === 'ai-labels') ?? (cur?.trigger === 'ai-labels' ? cur : null);
           if (queued) return json(res, 202, { jobId: queued.id, queued: true });
-          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'ai-labels' }), queued: Boolean(cur) });
+          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'ai-labels', meta: { by: 'button', button: 'label-now' } }), queued: Boolean(cur) });
         }
         if (req.method === 'POST' && path === '/api/ai/same-product/run') {
           if (!ai.readKey(dataDir)) return json(res, 400, { error: 'Save an API key first (Settings → AI).' });
           const cur = q.current();
           const queued = q.pending().find((j) => j.trigger === 'same-product') ?? (cur?.trigger === 'same-product' ? cur : null);
           if (queued) return json(res, 202, { jobId: queued.id, queued: true });
-          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'same-product' }), queued: Boolean(cur) });
+          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'same-product', meta: { by: 'button', button: 'check-matches' } }), queued: Boolean(cur) });
         }
         if (req.method === 'POST' && path === '/api/ai/offer-rules/run') {
           if (!ai.readKey(dataDir)) return json(res, 400, { error: 'Save an API key first (Settings → AI).' });
           const cur = q.current();
           const queued = q.pending().find((j) => j.trigger === 'offer-rules') ?? (cur?.trigger === 'offer-rules' ? cur : null);
           if (queued) return json(res, 202, { jobId: queued.id, queued: true });
-          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'offer-rules' }), queued: Boolean(cur) });
+          return json(res, 202, { jobId: enqueue({ items: '', sites: null, trigger: 'offer-rules', meta: { by: 'button', button: 'read-offers' } }), queued: Boolean(cur) });
         }
         return json(res, 404, { error: 'Unknown AI route' });
       }
@@ -674,7 +737,10 @@ export function startServer({
 
         // Jobs ahead of this one (0 = it starts right away).
         const ahead = (q.current() ? 1 : 0) + q.pending().length;
-        const jobId = enqueue({ items, sites: only ? Object.keys(only) : platforms, trigger: payload.trigger === 'schedule' ? 'schedule' : 'manual', ...(only ? { only } : {}) });
+        // Which button asked (the pages send `from`); anything else came through the API (CLI, MCP, scripts).
+        const from = only ? 'missing' : ['fresh', 'run-list'].includes(payload.from) ? payload.from : null;
+        const meta = from ? { by: 'button', button: from, ...(only ? { pairs: Object.values(only).flat().length } : {}) } : { by: 'api' };
+        const jobId = enqueue({ items, sites: only ? Object.keys(only) : platforms, trigger: payload.trigger === 'schedule' ? 'schedule' : 'manual', ...(only ? { only } : {}), meta });
         return json(res, 202, { jobId, queued: ahead, ...(only ? { pairs: Object.values(only).flat().length } : {}) });
       }
 

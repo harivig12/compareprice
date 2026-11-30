@@ -322,6 +322,8 @@ export function pickSweepItems({ store, sites, count, random = Math.random, now 
  * @param {(site: string) => boolean} [opts.isHeaded]  does this site's Chrome run headed now? (default: no)
  * @param {() => number|null} [opts.loadPerCore]  1-minute load per core (default: unknown, never busy)
  * @param {() => number|null} [opts.freeBytes]    free bytes on the data disk (default: unknown, never low)
+ * @param {(skip: object) => void} [opts.onSkip]  told of each skip whose reason changed (the Activity view):
+ *   { at, code, reason, value, limit, nextAt, checks, force }; not for "another job is running"
  */
 export function startSweep({
   queue,
@@ -335,6 +337,7 @@ export function startSweep({
   isHeaded = () => false,
   loadPerCore = () => null,
   freeBytes = () => null,
+  onSkip = () => {},
 }) {
   let timer = null;
   let stopped = false;
@@ -498,23 +501,36 @@ export function startSweep({
 
   /** Why a run can't start now: { code, reason, waitMs } or null. A forced run only checks the disk. */
   function hold(s, force) {
+    // What was looked at before deciding, for the Activity view ("what it checked before starting").
+    const checks = [];
+    const ok = (what, text) => checks.push({ what, status: 'done', text });
+    const no = (why, what, text) => { checks.push({ what, status: 'failed', text }); return { ...why, checks }; };
     if (!force) {
-      if (!s.enabled) return { code: 'disabled', reason: 'turned off', waitMs: gapMs(s) };
+      if (!s.enabled) return no({ code: 'disabled', reason: 'turned off', waitMs: gapMs(s) }, 'Switched on', 'turned off in Settings → Sweep');
+      ok('Switched on', 'Settings → Sweep');
       const off = offHours(s);
-      if (off) return off;
+      if (off?.code === 'outside-hours') return no(off, 'Sweep hours', off.reason);
+      ok('Sweep hours', s.windows.length ? s.windows.join(', ') : 'any time (no hours set)');
+      if (off) return no(off, 'Runs today', off.reason);
+      ok('Runs today', `${runsToday(s)} of at most ${s.maxRunsPerDay}`);
       if (queue.current?.() || queue.pending?.().length) {
-        return { code: 'busy', reason: 'another job is running', waitMs: randInt(random, BUSY_RETRY[0] * MINUTE, BUSY_RETRY[1] * MINUTE) };
+        return no({ code: 'busy', reason: 'another job is running', waitMs: randInt(random, BUSY_RETRY[0] * MINUTE, BUSY_RETRY[1] * MINUTE) }, 'Queue', 'another job is running');
       }
+      ok('Queue', 'nothing running or waiting');
     }
     const bytes = s.minFreeGB > 0 ? probe(freeBytes) : null;
     if (bytes != null && bytes / GB < s.minFreeGB) {
-      return { code: 'low-disk', reason: `low disk (${shown(bytes / GB, s.minFreeGB)} GB free)`, waitMs: DISK_RETRY * MINUTE };
+      const gb = shown(bytes / GB, s.minFreeGB);
+      return no({ code: 'low-disk', reason: `low disk (${gb} GB free)`, value: Number(gb), limit: s.minFreeGB, waitMs: DISK_RETRY * MINUTE }, 'Disk', `${gb} GB free (needs ${s.minFreeGB} GB): not started, nothing searched`);
     }
+    ok('Disk', bytes == null ? 'not measured' : `${Math.round(bytes / GB)} GB free (needs ${s.minFreeGB} GB)`);
     if (!force && s.busyLoad > 0) {
       const load = probe(loadPerCore);
       if (load != null && load > s.busyLoad) {
-        return { code: 'pc-busy', reason: `the PC is busy (load ${shown(load, s.busyLoad)} per core)`, waitMs: randInt(random, LOAD_RETRY[0] * MINUTE, LOAD_RETRY[1] * MINUTE) };
+        const v = shown(load, s.busyLoad);
+        return no({ code: 'pc-busy', reason: `the PC is busy (load ${v} per core)`, value: Math.round(load * 100) / 100, limit: s.busyLoad, waitMs: randInt(random, LOAD_RETRY[0] * MINUTE, LOAD_RETRY[1] * MINUTE) }, 'PC load', `${v} per core, above the ${s.busyLoad} limit: not started, nothing searched`);
       }
+      ok('PC load', load == null ? 'not measured' : `${shown(load, s.busyLoad)} per core (limit ${s.busyLoad})`);
     }
     return null;
   }
@@ -524,6 +540,18 @@ export function startSweep({
     state.lastSkip = { at: now().toISOString(), code: why.code, reason: why.reason };
     if (why.code !== loggedCode) {
       loggedCode = why.code;
+      // The Activity view keeps a row per reason change. Waiting a minute or two
+      // behind another job is not a reason that holds the sweep back: no row.
+      if (why.code !== 'busy') {
+        try {
+          onSkip({
+            at: now().toISOString(), code: why.code, reason: why.reason, value: why.value ?? null, limit: why.limit ?? null,
+            nextAt: force ? null : new Date(now().getTime() + why.waitMs).toISOString(), checks: why.checks ?? null, force,
+          });
+        } catch (err) {
+          log(`sweep: could not record the skip: ${err.message}`);
+        }
+      }
       if (!quiet) {
         log(force
           ? `sweep: "run a sweep now" refused: ${why.reason}`
@@ -573,7 +601,18 @@ export function startSweep({
     });
     if (!picks.length) return skip(s, { code: 'nothing', reason: 'nothing to sweep', waitMs: gapMs(s) }, { force });
     const items = picks.map((p) => p.product.canonical);
-    const jobId = queue.enqueue({ items: items.join('\n'), sites, trigger: 'sweep' });
+    const jobId = queue.enqueue({
+      items: items.join('\n'), sites, trigger: 'sweep',
+      // Why each product was picked, for the Activity view (the queue never passes it to the run).
+      meta: {
+        by: 'sweep',
+        ...(force ? { forced: true, button: 'sweep-now' } : {}),
+        sweep: { minItems: s.minItems, maxItems: s.maxItems, minGapMinutes: s.minGapMinutes, maxGapMinutes: s.maxGapMinutes, staleHours: s.staleHours },
+        why: picks.map((p) => ({ item: p.product.canonical, reason: p.reason, missing: p.missing, newest: p.newest, ...(p.reason === 'stale' ? { staleHours: s.staleHours } : {}) })),
+        ...(headed.length ? { skippedSites: headed } : {}),
+        ...(paused.length ? { pausedSites: paused.map((x) => ({ site: x, until: held.get(x).until })) } : {}),
+      },
+    });
     // Remembered so its outcome can pause a site that blocks it (a few at most: they run one by one).
     mine.set(jobId, sites);
     while (mine.size > TRACKED_JOBS) mine.delete(mine.keys().next().value);

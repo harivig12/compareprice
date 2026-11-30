@@ -28,6 +28,8 @@ import { defaultLoginManager, LOGIN_SITES } from './engine/login.js';
 import { peekPool, getPool } from './engine/pool.js';
 import { openAccounts } from './engine/accounts.js';
 import { PoolSet } from './engine/poolset.js';
+import { SITES } from './engine/sites/index.js';
+import { createRecorder } from './activity.js';
 
 /**
  * Delete per-run result files older than `keepDays` (runs.jsonl is kept).
@@ -250,6 +252,14 @@ export async function startService({
   };
   const aiEnabled = async () => (await import('./ai/settings.js')).readAiSettings(dataDir).enabled;
   const queue = new JobQueue({ run: run ?? engineRun, store });
+  // Activity (src/activity.js): what each job checked, kept with the job history.
+  // Listens before anything is queued. No resource sampling under a test runner.
+  const activity = createRecorder({
+    store, queue, log,
+    labelOf: (s) => SITES[s]?.label ?? s,
+    accountName: (site, id) => (id === 'main' ? 'Main' : accounts.labels(site)?.names?.[id] ?? null),
+    sampler: run ? false : {},
+  });
   const meta = new Map(); // jobId -> { id, trigger, sites }
   const origEnqueue = queue.enqueue.bind(queue);
   const lastTrigger = new Map(); // jobId -> trigger, for the after-schedule offer check
@@ -336,15 +346,15 @@ export async function startService({
       if (!run && trig === 'offers') {
         aiEnabled().then((on) => {
           const already = queue.pending().some((j) => j.trigger === 'ai-labels') || queue.current()?.trigger === 'ai-labels';
-          if (on && !already) queue.enqueue({ items: '', sites: null, trigger: 'ai-labels' });
+          if (on && !already) queue.enqueue({ items: '', sites: null, trigger: 'ai-labels', meta: { by: 'after', parent: { id: jobId, trigger: trig } } });
         }).catch((err) => log(`ai-labels: could not read ai.md: ${err.message}`));
         // New payment offers get their rules read (a no-op without a key or with "read offers: no").
-        if (!queue.pending().some((j) => j.trigger === 'offer-rules') && queue.current()?.trigger !== 'offer-rules') queue.enqueue({ items: '', sites: null, trigger: 'offer-rules' });
+        if (!queue.pending().some((j) => j.trigger === 'offer-rules') && queue.current()?.trigger !== 'offer-rules') queue.enqueue({ items: '', sites: null, trigger: 'offer-rules', meta: { by: 'after', parent: { id: jobId, trigger: trig } } });
       }
       // After a basket run (search or schedule), judge its borderline matches (a no-op without a key).
       if (!run && trig && !['offers', 'ai-labels', 'offer-rules', 'same-product', 'scheduled-add', 'mb-catalogue'].includes(trig) && !(outcome instanceof Error)
         && !queue.pending().some((j) => j.trigger === 'same-product')) {
-        queue.enqueue({ items: '', sites: null, trigger: 'same-product' });
+        queue.enqueue({ items: '', sites: null, trigger: 'same-product', meta: { by: 'after', parent: { id: jobId, trigger: trig } } });
       }
     } catch (err) {
       log(`could not queue the follow-up of job ${jobId}: ${err.message}`);
@@ -367,6 +377,7 @@ export async function startService({
     },
     login,
     accounts,
+    activity,
     port: port ?? Number(process.env.BASKET_PORT || cfg.server?.port || 7777),
     host: host ?? process.env.BASKET_HOST ?? cfg.server?.host ?? '127.0.0.1',
     queue,
@@ -399,6 +410,7 @@ export async function startService({
     // The real machine: the host's load per core, and the data folder's free disk.
     loadPerCore: hostLoadPerCore,
     freeBytes: () => diskFreeBytes(dataDir),
+    onSkip: (s) => activity.recordSkip(s),
     ...(now ? { now } : {}),
     ...(sweepTimers ?? {}),
   });
@@ -430,12 +442,14 @@ export async function startService({
     login,
     accounts,
     poolSet,
+    activity,
     async close() {
       offerSchedule?.stop();
       addSchedule?.stop();
       idleTimer?.stop();
       scheduler.stop();
       sweep.ref.stop();
+      activity.stop();
       await server.close();
       await poolSet.closeAll().catch(() => {});
       const pool = await import('./engine/pool.js').then((m) => m.peekPool?.()).catch(() => null);

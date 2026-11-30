@@ -48,14 +48,28 @@ export class JobQueue extends EventEmitter {
   }
 
   /** @returns {number} jobId */
-  enqueue({ items, sites, trigger = 'manual', only, data }) {
+  enqueue({ items, sites, trigger = 'manual', only, data, meta }) {
     const id = this.store ? this.store.createJob({ sites, items, trigger }) : ++this.#localId;
     // `only`: { site: [queries] } — search just these pairs ("Get for missing only").
     // `data`: what a non-search job needs (a scheduled add: account and entries).
-    this.#pending.push({ id, items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}), status: 'queued', createdAt: new Date().toISOString() });
+    // `meta`: what started it, for the Activity view (src/activity.js); optional, never sent to the run.
+    const job = { id, items, sites, trigger, ...(only ? { only } : {}), ...(data ? { data } : {}), status: 'queued', createdAt: new Date().toISOString() };
+    // Told before the job is pending, so a listener sees the job ahead of this one as "current".
+    try {
+      this.emit('queued', id, { ...job, meta: meta ?? null, ahead: this.#ahead() });
+    } catch (err) {
+      console.warn(`jobs: a 'queued' listener failed for job ${id}: ${err.message}`);
+    }
+    this.#pending.push(job);
     // Start on the next turn so the caller has the id before any events fire.
     this.#kick();
     return id;
+  }
+
+  /** The job a new one waits behind: the running one, else the last queued; null when it starts at once. */
+  #ahead() {
+    const j = this.#current ?? this.#pending.at(-1);
+    return j ? { id: j.id, trigger: j.trigger, count: (this.#current ? 1 : 0) + this.#pending.length } : null;
   }
 
   /** The running job, or null. */
@@ -89,6 +103,11 @@ export class JobQueue extends EventEmitter {
     const controller = new AbortController();
     this.#current = { ...job, status: 'running', startedAt: new Date().toISOString(), controller };
     this.#save(job.id, { status: 'running', startedAt: this.#current.startedAt });
+    try {
+      this.emit('start', job.id, { ...job, startedAt: this.#current.startedAt });
+    } catch (err) {
+      console.warn(`jobs: a 'start' listener failed for job ${job.id}: ${err.message}`);
+    }
 
     let outcome;
     try {

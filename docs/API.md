@@ -13,7 +13,10 @@ Served by `src/server.js` (started by `jhola serve` / the Docker image). The bas
 | POST | `/api/compare` | `{ items: "one per line", platforms?: string[], mode?: 'fresh'\|'cached' }` | **429** (fresh only) when a chosen site needs a pause: `{ error, site, label, waitMs, waits: [{ site, label, waitMs, reason }] }` with a `retry-after` header. The page counts this down and retries. |
 | ″ | ″ | ″ | **`mode: 'cached'`** (history-first): `200` straight away with a result built from saved prices. No job is queued and no site is contacted. **Default `fresh`**: `202 { jobId, queued }`, where `queued` is the number of jobs ahead. Returns 400 on empty items, unknown platforms or bad JSON. |
 | GET | `/api/events` | | Server-Sent Events, see below |
-| GET | `/api/result` | `?jobId=` (optional) | The `compareBasket()` result for that job, or the latest one. 204 if there isn't one. |
+| GET | `/api/result` | `?jobId=` (optional) | The `compareBasket()` result for that job, or the latest one. An older job's result is read from its `results/*.json` file while it is kept (`results.keepDays`); offer checks, AI jobs, scheduled adds and catalogue reads have no basket result. 204 if there isn't one. |
+| GET | `/activity` | | The Activity page (`src/ui/activity.html`). `?day=YYYY-MM-DD`, `?filter=`, `?open=<jobId>` |
+| GET | `/api/activity` | `?day=YYYY-MM-DD` (default today), `?filter=all\|searches\|sweeps\|offers\|ai\|problems` | Every run of one day, see **Activity** below. 400 `{ field, error }` for a bad day or filter. |
+| GET | `/api/activity/<jobId>` | | One run with its details and raw events. 404 for an unknown job. |
 | GET | `/api/jobs` | `?limit=20` | `{ current, pending: Job[], jobs: Job[] }` |
 | GET | `/ui/theme.css`, `/ui/theme.js` | | Shared light/dark theme for both pages. A fixed whitelist; nothing else under `src/ui` is served. |
 | GET | `/api/history` | `?q=<item>` | `{ query, sites: { [site]: { lowUnitPrice, unit, lowPrice, product, pack, seenAt, lastUnitPrice, lastSeenAt } } }` |
@@ -102,6 +105,41 @@ A forced run (`POST /api/sweep/run`) can only get `low-disk`, `no-sites`, `pause
 | `maxPauseHours` | `24` | `pauseHours`–168 | The longest pause, in hours |
 
 A bad value is `400 { field: 'sweep.<key>', error }`, e.g. `{ "field": "sweep.windows", "error": "\"07:00-07:00\" starts and ends at the same time" }`. A saved change applies from the next timer tick, without a restart.
+
+## Activity (`/api/activity`)
+
+Read-only over the `jobs`, `job_activity`, `activity_skips` and `prices` tables (`src/activity-view.js`). Each job records who started it, what it checked, its outcome and the PC's load while it ran (`src/activity.js`, `src/resources.js`). Jobs from before 2026-11-30 are rebuilt from their results file or the jobs row's summary and carry `legacy: true` with `legacyNote`.
+
+`GET /api/activity?day=2026-11-30&filter=all`:
+
+```json
+{
+  "day": "2026-11-30", "timezone": "Asia/Kolkata", "today": "2026-11-30", "filter": "all",
+  "counts": { "all": 87, "searches": 2, "sweeps": 70, "offers": 2, "ai": 3, "problems": 9 },
+  "results": { "done": 70, "partly": 8, "failed": 1, "skipped": 8 },
+  "runs": 87, "pricesSaved": 412,
+  "commonProblems": [{ "text": "Instamart rate limited", "runs": 5 }],
+  "recordedSince": "2026-11-30",
+  "now": { "running": null, "queued": 0, "lastFinished": { "id": 812, "trigger": "sweep", "finishedAt": "…", "title": "Sweep #812" } },
+  "next": { "sweep": { "at": "…", "text": "18:24" }, "offers": { "at": "…", "text": "tomorrow 07:00" }, "schedules": [], "scheduledAdds": null },
+  "rows": [{
+    "id": 812, "kind": "job", "trigger": "sweep", "badge": "Sweep", "title": "Sweep #812",
+    "at": "…", "startedAt": "…", "finishedAt": "…", "status": "done", "took": "52 s",
+    "result": "partly", "outcome": "5/24 found · 6 sites timed out · 5 prices saved",
+    "startedByText": "started by the catalogue sweep", "parentId": null, "pricesSaved": 5,
+    "hasResult": true, "legacy": false, "children": []
+  }, {
+    "id": "skip-41", "kind": "skip", "trigger": "sweep", "badge": "Sweep", "title": "Not started",
+    "result": "skipped", "outcome": "PC busy (load 0.88 per core) · looks again at 18:24", "code": "busy", "children": []
+  }]
+}
+```
+
+- `rows` are newest first. With `filter=all`, follow-up jobs (same-product check, AI labels, offer rules) sit in their parent's `children`; with any other filter every matching job is its own row.
+- `result` is `done`, `partly`, `failed`, `skipped`, `running` or `queued`. A skip row is a sweep (or "Run a sweep now") that did not start, with its `code` (`busy`, `pc-busy`, `low-disk`, `outside-hours`, `daily-limit`, `paused`, `nothing`, …).
+- `hasResult: true` means `/api/result?jobId=<id>` has a basket result (the page's "Show on Compare" opens `/?job=<id>`).
+
+`GET /api/activity/<jobId>` returns the same row plus `children`, `parent`, `details { why, checks, after, cheapest, account, error, found, total, sites, items, eventsDropped }`, `resources` (CPU, memory and load samples while it ran) and `events` (the raw progress log; for a running job, the live events so far).
 
 ## Lookup (`GET /api/lookup`)
 

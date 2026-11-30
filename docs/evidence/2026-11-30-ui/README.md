@@ -38,3 +38,18 @@ SHOT_JS='localStorage.setItem("basket-theme","light"); document.documentElement.
 "Sites to sweep" with Instamart paused by the sweep: the line "Instamart: paused by the sweep until Tue 00:27 (rate limited, 2nd time)" with its **Resume** button, the "paused until Tue 00:27" note under Instamart's box (the box itself unticked, as configured), and below, "Pause a site after it blocks or rate-limits the sweep" with "for [2] hours, doubled each time it happens again, up to [24] hours".
 
 Made against a throwaway service: `/tmp/pauseui/basket.db` was a `VACUUM INTO` copy of the live database (opened read-only), with a pause put in through the store (`setMeta('sweep_paused', …)`: Instamart, `until` 3 hours on, `strikes: 2`, reason `instamart: rate limited (statusCode 429 in body)`); `config.json` was copied with `"schedules": []`, `"deals.times": []` and `"sweep": { "enabled": false }`; the service ran on port 7796 (`BASKET_HOME=/tmp/pauseui`). Its start log said `sweep: instamart is still paused until Tue 00:27 (429 rate limited; 2nd time)`. SHOT_JS set the light theme and scrolled the paused line into view. The first shot showed Instamart's note pushing its row lower than BigBasket's; each site box now keeps a 44 px first row with the note under the name, and the time never breaks in two. Also checked on that page (not kept as images): at 1280 px the line, note and the pause sentence each fit on one line, no horizontal scroll; every input in the panel has a label; Resume is a 44 px `<button>` named "Resume Instamart in the sweep" and takes focus. "Run a sweep now" and Resume were not pressed. The service was then stopped and `/tmp/pauseui*` deleted.
+
+# Activity log and the Compare page's Activity card (2026-11-30)
+
+| File | Size | `noHorizontalScroll` |
+|---|---|---|
+| `compare-activity-card-390.png` | 390×844, auto (light) | `true` (scrollWidth 390) |
+| `compare-activity-card-1280.png` | 1280×900, auto (light) | `true` (scrollWidth 1265, the scrollbar) |
+| `activity-390-light.png` | 390×844 | `true` (scrollWidth 390; the filter chips scroll inside their own row) |
+| `activity-390-open-785.png` | 390×844, `?open=785` | `true` |
+| `activity-1280-light.png` | 1280×900 | `true` |
+| `activity-1280-dark.png` | 1280×900, dark | `true` |
+
+What they show: the card under Deals with "Nothing running", the last three runs of 30 Nov (18:05 AI Done, 18:00 Offers Partly, 17:57 Sweep Partly) and "See all"; the header's Activity dot is red because 5 runs failed that day. The Activity page shows "Today · Mon 30 Nov", 88 runs, 927 prices saved, 9 done / 74 partly / 5 failed, and each run with its kind, time taken, result and outcome. "Next: nothing scheduled" is because the throwaway config turned the sweep, schedules and offer times off; the live service shows its real next run.
+
+Made against a throwaway service, never the live one: `/tmp/actui/basket.db` a `VACUUM INTO` copy of the live database (opened read-only), `results/`, `basket.txt` and `last-result.json` copied, `config.json` copied with the sweep off, every schedule `enabled: false` and `deals.times: []`; no browser profiles or secrets were copied. Service: `env BASKET_HOME=/tmp/actui BASKET_PORT=7795 BASKET_HOST=127.0.0.1 node src/cli.js serve`. The card shot scrolled `#actcard` into view 2.5 s after load (`SHOT_JS`). No run was started. The service was then stopped and `/tmp/actui` deleted.
