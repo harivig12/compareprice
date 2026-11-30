@@ -59,6 +59,12 @@ Measured on 2026-11-19 (docs/diagnosis/2026-11-19-resource-use-and-otp-step.md):
 
 One-time store clean-ups (spelling folds, refused rows) run once per `CLEANUP_VERSION` (recorded in `basket.db`'s `meta` table), not on every start.
 
+**Disk** (since 2026-11-30):
+- **A full disk no longer stops the service.** It crashed twice (2026-11-28 and 11-29) when another program filled the disk: the write of `last-result.json` after a sweep threw inside the job queue. Now a failed save of `last-result.json`, `results/*.json` or `results/runs.jsonl` is one log line, `could not save results/runs.jsonl: ENOSPC`, and the service carries on. The result is still on the page until the next restart. The sweep also waits while the disk has less than `sweep.minFreeGB` free.
+- **Chrome's shared memory stays in RAM.** Chrome gets `--disable-dev-shm-usage` only when `/dev/shm` is missing or smaller than 512 MB (Docker's default is 64 MB). The image runs with `--shm-size=1g`, so Chrome uses it instead of writing that memory to `/tmp`, which is disk inside the container.
+
+**Container caps** (`scripts/deploy.sh`, `docker-compose.yml`): at most 4 CPUs (`JHOLA_CPUS`) and 4 GB of memory (`JHOLA_MEMORY`). If the memory cap is reached, the kernel ends the biggest process in the container, usually a Chrome: the searches running in it fail with a `browser` error, and the pool starts Chrome again for the next one. The container log rotates at 10 MB, 3 files kept.
+
 ## History-first searches
 
 **Find the cheapest** on the page, `POST /api/compare {mode:'cached'}` and `basket … --cached` read only `basket.db`. They show the latest saved price per item and site, with its date, and never contact a site or queue a job. Only **Get fresh prices** and the schedules hit the sites, so keeping the schedules running is what keeps the saved prices fresh.
@@ -97,7 +103,46 @@ The page has no login, so only do this on a trusted home network.
 
 The service also fills in prices for catalogue products that no basket asked for. Each sweep picks a random 2–4 products, queues them as one job (trigger `sweep`), then waits a random 5–20 minutes before the next one (for example 3 products at 00:00, 2 at 00:09, 4 at 00:23). Products with no saved price on some site come first. When none are missing, prices older than `staleHours` are refreshed. A product is swept at most once a day. A sweep never starts while another job is running or queued. It looks again a minute or two later.
 
-Settings are in `config.json → sweep`: `{ enabled, sites: [] (= config sites), minItems, maxItems, minGapMinutes, maxGapMinutes, staleHours }`. Status is at `GET /api/sweep`, and `jhola sweep-now` (or `POST /api/sweep/run`) queues a batch at once. Turn it off with `"sweep": { "enabled": false }`.
+**What it costs** (measured 2026-11-30, before the options below): a sweep job every ~14 minutes, 321 in 89 hours, about 18 hours a day. One run (job 777) searched all 8 sites at once in up to three Chromes (the shared one, BigBasket's own, headed under Xvfb since 2026-11-27, and Instamart's second account): 4–6 of the 8 cores for ~50 s, then 2–3 cores, and 2.6 GB of RAM. Instamart answered `429 rate limited` 132 times since 2026-11-26, set off by the second account searching right after the main one. The chosen setup is "all day, but lighter": these defaults.
+
+| Key (`config.json → sweep`) | Default | What it does, what it costs |
+|---|---|---|
+| `enabled` | `true` | The sweep runs. `false` stops queuing from the next timer tick. |
+| `sites` | `[]` | Sites to sweep; `[]` = the default sites (`config.sites`). |
+| `minItems`, `maxItems` | `2`, `4` | Products per run. More products make each run longer. |
+| `minGapMinutes`, `maxGapMinutes` | `5`, `20` | Random pause between runs: about 80 runs a day. |
+| `staleHours` | `24` | When nothing is missing, refresh prices older than this. |
+| `windows` | `[]` (any time) | Hours a run may start, as `"HH:MM-HH:MM"` in `timezone`; a range may wrap midnight (`"23:00-07:00"`). Outside them nothing starts: the timer is set for the next opening plus 0–10 minutes. |
+| `maxRunsPerDay` | `100` | Sweep jobs per day (day in `timezone`), counted from the jobs table, so a restart doesn't reset it. At the limit it waits for the next day. ~80 a day run with the default pause, so 100 only stops a runaway. |
+| `busyLoad` | `0.6` | Skip while the 1-minute load average per core is above this, and look again in 5–10 minutes. Inside Docker that is the host's load. `0` = off. |
+| `minFreeGB` | `3` | Skip while the data folder's disk has less free, and look again in 15 minutes. `0` = off. |
+| `parallelSites` | `2` | Sites one sweep job searches at the same time. Manual and scheduled runs still search every site at once. |
+| `extraAccounts` | `false` | Also search extra signed-in accounts (Instamart's second account): one more Chrome per run and the 429s above. Manual and scheduled runs always search every account. |
+| `headedSites` | `true` | Also search sites whose Chrome runs headed right now (`browser-mode.json`; BigBasket). That Chrome, software-rendered under Xvfb, is the heaviest part of a run; `false` leaves it to the schedules and manual runs. |
+| `autoPause` | `true` | Leave a site that blocks or rate-limits a sweep job out of the sweep for a while (see **Pausing a site that blocks the sweep** below). `false` = no pausing. |
+| `pauseHours`, `maxPauseHours` | `2`, `24` | How long: `pauseHours` the first time (0.25–48), doubled each time it happens again, at most `maxPauseHours` (from `pauseHours` to 168). |
+
+**How to tune it:**
+- **A quiet PC in the day:** set hours, e.g. 23:00–07:00, and maybe a second range like 13:00–15:00.
+- **Less CPU per run:** fewer sites at once (`1` is lightest; a run takes longer), fewer products per run, or leave out the headed sites.
+- **Fewer runs:** a lower daily limit (30–40 is a light day) or longer pauses.
+- **Back off sooner when you use the PC:** a lower `busyLoad` (0.4). Raise it, or set `0`, if the sweep never runs because something else keeps the load up.
+- **Less Instamart traffic:** keep `extraAccounts` off.
+
+**Where to change it:** Settings → *Background price sweep* (saved with the form), or `PUT /api/config`. A saved change applies from the next timer tick, without a restart: wider hours, a higher limit or switching it on bring the next run forward. Hand edits of `config.json` are read at the next tick too.
+
+**Run a sweep now** (the Settings button, `jhola sweep-now` or `POST /api/sweep/run`) queues one batch even when the sweep is off, outside its hours, at the daily limit or on a busy PC. It still refuses on a low disk, with the reason, and leaves paused sites out (it says which).
+
+**Pausing a site that blocks the sweep** (`autoPause`, on by default). Instamart answered `429 rate limited` 132 times from 2026-11-26 to 11-30: after a block the limiter rests a site for only 10 minutes, a sweep came every ~14, so the next one hit the limit again.
+- **When:** a sweep job ends and a site in it failed with kind `blocked`: a 429 "rate limited", a bot wall ("Access Denied"), or the limiter's own "resting until …". Only the sweep's own jobs count. Inside a sweep job such a site is not retried either (no reload, retry or DOM fallback); the limiter still rests it as before.
+- **How long:** 2 hours, then 4, 8, 16 and 24 (each block in a row doubles it, up to `maxPauseHours`). A sweep job in which the site answered (some or all of its items) without a block resets the count. One in which every item failed for another reason (timeouts, a session error) neither counts nor resets. An ended pause no longer holds the site back, but its count stays until that clean search. A new `pauseHours` or `maxPauseHours` applies to the next pause; one already running keeps its end.
+- **While paused:** sweep jobs leave the site out, and a product is never picked only because that site lacks it. With every sweep site paused, the sweep waits for the first pause to end (plus 0–10 minutes): `sweep: not now, all sweep sites are paused until 21:40; looking again at 21:46`.
+- **Resume:** Settings › Background price sweep lists each paused site above the site boxes, e.g. "Instamart: paused by the sweep until 21:40 (rate limited, 2nd time)", with a **Resume** button, and shows "paused until 21:40" by the site's box. The box itself stays as you set it. `POST /api/sweep/resume` with `{ "site": "instamart" }` or `{ "all": true }` does the same. A resume keeps the count, so a block right after it pauses the site for longer. `autoPause: false` stops all pausing at once (a pause that is still running applies again if you turn it back on).
+- **Not affected:** manual runs, scheduled runs, "Get for missing only", the offer check, every other job, and the limiter's own rest.
+- **Kept across a restart** in `basket.db` (meta key `sweep_paused`).
+- **Log:** `sweep: instamart paused until 21:40 after a block (429 rate limited); 2nd time, 4 h`, `sweep: instamart resumed by hand (was paused until 21:40)`, `sweep: instamart answered the sweep again; its block count is reset`, and at start `sweep: instamart is still paused until 21:40 (429 rate limited; 2nd time)`.
+
+**Status and log:** `GET /api/sweep` (fields in docs/API.md) and the Settings panel show the next run, runs today of the maximum, the last run's products and why, the last skip and the paused sites. The start line says `catalogue sweep: 2–4 products every 5–20 min, any time, at most 100 runs a day, 2 site(s) at a time, a site that blocks it paused 2–24 h; next …`. Each run logs `sweep: job 812 — 3 product(s): …`, with `(left out instamart: paused until 21:40)` when a site sits it out. A skip is logged once, when its reason changes: `sweep: not now, the PC is busy (load 0.9 per core); looking again at 14:32`.
 ## Categories, saved-line reuse and AI labels (2026-11-20)
 
 - **"Find the cheapest" fallback.** A line with no saved price of its own is answered from a more specific saved line on the same site, and the cell says "saved for “…”". The saved line must:
@@ -161,6 +206,9 @@ docker exec jhola node src/cli.js history "toor dal 1kg"
 | Amazon sign-in: `3 wrong passwords. Stopped…` | The popup stops after 3 wrong passwords in one sign-in so Amazon doesn't lock the account. Check the password, then start again. |
 | Zepto `session … page never issued a search request` right after signing in | Fixed 2026-11-19: signed-in Zepto searches with `POST …/user-search-service/api/v3/search`, and the engine now copies that request as well as the guest `GET …/v1/search`. |
 | MCP `compare_basket fresh=true` says a site needs a pause | The same per-site budget as the page. The tool shows the saved prices meanwhile; ask again after the wait. |
+| `could not save last-result.json: ENOSPC` (or `results/…`, `results/runs.jsonl`) | The disk is full. The service keeps running, and the sweep waits (`sweep: not now, low disk (… GB free)`) until `sweep.minFreeGB` is free again. Free some space; nothing needs restarting. Runs that finished meanwhile are missing from `results/`. |
+| `sweep: not now, the PC is busy (load 0.9 per core)` | Something else keeps the CPU busy (the 1-minute load per core is above `sweep.busyLoad`). The sweep looks again every 5–10 minutes. Raise the limit, or set `0`, if it should run anyway. |
+| The sweep never runs; `/api/sweep` says `outside sweep hours` or `daily limit reached` | Its hours or daily limit (Settings → Background price sweep). "Run a sweep now" ignores both. |
 
 ## Deploying a change
 
@@ -176,6 +224,8 @@ The script:
 - **rolls back on its own** if `/health` doesn't answer within 60 s;
 - removes only this project's untagged leftover builds (label `org.opencontainers.image.title=jhola`).
 
+It starts the container with `--cpus=4 --memory=4g` and a rotating log (`--log-opt max-size=10m --log-opt max-file=3`). Other caps: `JHOLA_CPUS=2 JHOLA_MEMORY=3g scripts/deploy.sh` (it checks them before stopping anything, and uses at most this machine's cores). With compose, set `JHOLA_CPUS` / `JHOLA_MEMORY` in the shell or `.env`. A new cap needs the container **recreated** (the next deploy, or `docker compose up -d`); a restart keeps the old one.
+
 The data folder and volumes are never touched. Use this script instead of a hand-typed `docker build && docker run`, because each hand deploy used to leave ~1.1 GB behind (docs/diagnosis/2026-11-20-docker-disk-cleanup.md).
 
 ## Upgrading
@@ -183,7 +233,8 @@ The data folder and volumes are never touched. Use this script instead of a hand
 ```bash
 docker build -t jhola:latest . && docker rm -f jhola && \
 docker run -d --name jhola --restart unless-stopped -p 127.0.0.1:7777:7777 \
-  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g jhola:latest
+  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g \
+  --cpus=4 --memory=4g --log-opt max-size=10m --log-opt max-file=3 jhola:latest
 ```
 
 The data dir survives upgrades.

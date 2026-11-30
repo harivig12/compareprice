@@ -11,7 +11,7 @@
  * and one summary line is appended to DATA_DIR/results/runs.jsonl, so runs
  * can be cross-checked without the UI (see docs/OPERATIONS.md).
  */
-import { mkdirSync, writeFileSync, appendFileSync, readFileSync, readdirSync, statSync, unlinkSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, appendFileSync, readFileSync, readdirSync, statSync, unlinkSync, existsSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { DATA_DIR } from './paths.js';
@@ -19,7 +19,8 @@ import { loadConfig, saveConfig } from './config.js';
 import { openStore } from './store.js';
 import { JobQueue } from './jobs.js';
 import { startScheduler } from './scheduler.js';
-import { startSweep } from './sweep.js';
+import { startSweep, sweepRunOptions, sweepSettings, hostLoadPerCore, diskFreeBytes } from './sweep.js';
+import { BrowserMode } from './engine/browser-mode.js';
 import { startOfferSchedule } from './offer-schedule.js';
 import { startServer } from './server.js';
 import { IdleCloser } from './engine/idle.js';
@@ -46,6 +47,27 @@ export function pruneResults(dir, keepDays, now = Date.now()) {
   return n;
 }
 
+
+/**
+ * Write a file without ever throwing (write-then-rename, so a failed write
+ * never clobbers the previous copy). A full disk crashed the service twice at
+ * the end of a sweep (2026-11-28 and 11-29: ENOSPC thrown from a job's 'done'
+ * handler): now it is one log line and the service carries on.
+ * @returns {boolean} saved
+ */
+export function saveQuietly(file, text, { name = file, log = console.warn } = {}) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    writeFileSync(tmp, typeof text === 'function' ? text() : text);
+    renameSync(tmp, file);
+    return true;
+  } catch (err) {
+    log(`could not save ${name}: ${err.code ?? err.message}`);
+    // Only our own half-written temp file; the previous copy is untouched.
+    try { rmSync(tmp, { force: true }); } catch { /* nothing to tidy */ }
+    return false;
+  }
+}
 
 /** One-line summary of a finished job, for runs.jsonl. */
 export function summarize(job, outcome) {
@@ -135,7 +157,12 @@ export async function startService({
             ? runScheduledAddJob(opts)
             : opts.trigger === 'mb-catalogue'
               ? runCatalogueJob(opts)
-              : import('./compare.js').then((m) => m.compareBasket({ ...opts, accounts, poolSet, store, pool: poolSet.getMain() })));
+              : import('./compare.js').then((m) => m.compareBasket({
+                ...opts, accounts, poolSet, store, pool: poolSet.getMain(),
+                // A sweep job is a background job: main accounts only, a few sites at a
+                // time, and a site that blocks it is not retried (the sweep pauses it).
+                ...(opts.trigger === 'sweep' ? sweepRunOptions(getConfig()) : {}),
+              })));
   const runOfferCheck = async ({ signal, onProgress, platforms }) => {
     const [{ checkOffers, OFFER_SITES }, { SITES }, { getLimiter }] = await Promise.all([import('./offers.js'), import('./engine/sites/index.js'), import('./limits.js')]);
     const out = await checkOffers({
@@ -241,24 +268,34 @@ export async function startService({
     else if (e?.type === 'query') lastProgress.set(jobId, e);
   });
 
+  // A 'done' handler that throws ends the process (the queue emits it from a
+  // promise nobody awaits), so every write in here catches, logs one line and
+  // carries on (ENOSPC took the service down twice, 2026-11-28/29).
+  let jsonlTorn = false; // a failed append may have left half a line behind
   queue.on('done', (jobId, outcome) => {
     const job = meta.get(jobId) ?? { id: jobId, trigger: 'manual' };
     meta.delete(jobId);
     lastProgress.delete(jobId);
-    const summary = summarize(job, outcome);
+    let summary;
     try {
-      appendFileSync(join(resultsDir, 'runs.jsonl'), JSON.stringify(summary) + '\n');
-      if (!(outcome instanceof Error)) {
-        const stamp = String(outcome.generatedAt || new Date().toISOString()).replace(/[:.]/g, '-');
-        writeFileSync(join(resultsDir, `${stamp}-job${jobId}-${job.trigger}.json`), JSON.stringify({ job, result: outcome }, null, 2));
-      }
+      summary = JSON.stringify(summarize(job, outcome));
+      appendFileSync(join(resultsDir, 'runs.jsonl'), `${jsonlTorn ? '\n' : ''}${summary}\n`);
+      jsonlTorn = false;
     } catch (err) {
-      log(`could not write results for job ${jobId}: ${err.message}`);
+      if (summary) jsonlTorn = true;
+      log(`could not save results/runs.jsonl: ${err.code ?? err.message}`);
+    }
+    if (!(outcome instanceof Error)) {
+      const stamp = String(outcome?.generatedAt || new Date().toISOString()).replace(/[:.]/g, '-');
+      const name = `${stamp}-job${jobId}-${job.trigger}.json`;
+      saveQuietly(join(resultsDir, name), () => JSON.stringify({ job, result: outcome }, null, 2), { name: `results/${name}`, log });
     }
     log(
       outcome instanceof Error
         ? `job ${jobId} failed: ${outcome.message}`
-        : `job ${jobId} done in ${(outcome.elapsedMs / 1000).toFixed(1)}s; winner ${outcome.winner?.label ?? 'none'} ${outcome.winner ? `₹${outcome.winner.total}` : ''}`,
+        // Offer checks, AI labels and scheduled adds have no elapsedMs or winner ("done in NaNs" before).
+        : `job ${jobId} done${Number.isFinite(outcome?.elapsedMs) ? ` in ${(outcome.elapsedMs / 1000).toFixed(1)}s` : ''}` +
+          (Array.isArray(outcome?.platforms) ? `; winner ${outcome.winner?.label ?? 'none'} ${outcome.winner ? `₹${outcome.winner.total}` : ''}` : ''),
     );
   });
 
@@ -285,28 +322,38 @@ export async function startService({
   });
   queue.on('progress', () => idle.touch());
   queue.on('done', (jobId, outcome) => {
-    // The offer check (deals) runs at fixed times of its own (deals.times,
-    // 07:00 and 18:00 by default; src/offer-schedule.js), not after each
-    // scheduled basket run.
-    // After the offer check (the quiet slot after a schedule), label new titles
-    // if the AI labeller is on. Queued, so it never overlaps a search.
-    if (!run && lastTrigger.get(jobId) === 'offers') {
-      aiEnabled().then((on) => {
-        const already = queue.pending().some((j) => j.trigger === 'ai-labels') || queue.current()?.trigger === 'ai-labels';
-        if (on && !already) queue.enqueue({ items: '', sites: null, trigger: 'ai-labels' });
-      }).catch((err) => log(`ai-labels: could not read ai.md: ${err.message}`));
-      // New payment offers get their rules read (a no-op without a key or with "read offers: no").
-      if (!queue.pending().some((j) => j.trigger === 'offer-rules') && queue.current()?.trigger !== 'offer-rules') queue.enqueue({ items: '', sites: null, trigger: 'offer-rules' });
-    }
-    // After a basket run (search or schedule), judge its borderline matches (a no-op without a key).
     const trig = lastTrigger.get(jobId);
-    if (!run && trig && !['offers', 'ai-labels', 'offer-rules', 'same-product', 'scheduled-add', 'mb-catalogue'].includes(trig) && !(outcome instanceof Error)
-      && !queue.pending().some((j) => j.trigger === 'same-product')) {
-      queue.enqueue({ items: '', sites: null, trigger: 'same-product' });
-    }
     lastTrigger.delete(jobId);
     idle.touch();
-    pruneResults(resultsDir, getConfig().results?.keepDays ?? 60);
+    // Queueing writes to basket.db, and pruning reads the disk: on a full or
+    // failing disk either can throw, and a throw here would end the process.
+    try {
+      // The offer check (deals) runs at fixed times of its own (deals.times,
+      // 07:00 and 18:00 by default; src/offer-schedule.js), not after each
+      // scheduled basket run.
+      // After the offer check (the quiet slot after a schedule), label new titles
+      // if the AI labeller is on. Queued, so it never overlaps a search.
+      if (!run && trig === 'offers') {
+        aiEnabled().then((on) => {
+          const already = queue.pending().some((j) => j.trigger === 'ai-labels') || queue.current()?.trigger === 'ai-labels';
+          if (on && !already) queue.enqueue({ items: '', sites: null, trigger: 'ai-labels' });
+        }).catch((err) => log(`ai-labels: could not read ai.md: ${err.message}`));
+        // New payment offers get their rules read (a no-op without a key or with "read offers: no").
+        if (!queue.pending().some((j) => j.trigger === 'offer-rules') && queue.current()?.trigger !== 'offer-rules') queue.enqueue({ items: '', sites: null, trigger: 'offer-rules' });
+      }
+      // After a basket run (search or schedule), judge its borderline matches (a no-op without a key).
+      if (!run && trig && !['offers', 'ai-labels', 'offer-rules', 'same-product', 'scheduled-add', 'mb-catalogue'].includes(trig) && !(outcome instanceof Error)
+        && !queue.pending().some((j) => j.trigger === 'same-product')) {
+        queue.enqueue({ items: '', sites: null, trigger: 'same-product' });
+      }
+    } catch (err) {
+      log(`could not queue the follow-up of job ${jobId}: ${err.message}`);
+    }
+    try {
+      pruneResults(resultsDir, getConfig().results?.keepDays ?? 60);
+    } catch (err) {
+      log(`could not tidy results/: ${err.code ?? err.message}`);
+    }
   });
   const idleTimer = run ? null : idle.start(30_000);
   // The sweep starts after the server (it shares the queue), but the server's
@@ -316,6 +363,7 @@ export async function startService({
     sweep: {
       status: () => sweep.ref?.status() ?? null,
       runOnce: (opts) => sweep.ref?.runOnce(opts) ?? { jobId: null, items: [], reason: 'not started' },
+      resume: (opts) => sweep.ref?.resume(opts) ?? null,
     },
     login,
     accounts,
@@ -325,8 +373,13 @@ export async function startService({
     store,
     getConfig,
     dataDir,
-    setConfig: (c) => saveConfig(c, dataDir),
-    saveLatest: (r) => writeFileSync(join(dataDir, 'last-result.json'), JSON.stringify(r, null, 2)),
+    setConfig: (c) => {
+      saveConfig(c, dataDir);
+      // New sweep hours or limits take effect now, not when the old timer fires.
+      try { sweep.ref?.replan(); } catch (err) { log(`sweep: could not re-plan: ${err.message}`); }
+    },
+    // Runs inside the queue's 'done' handler: must never throw (see saveQuietly).
+    saveLatest: (r) => saveQuietly(join(dataDir, 'last-result.json'), () => JSON.stringify(r, null, 2), { name: 'last-result.json', log }),
     loadLatest: () => {
       try {
         return JSON.parse(readFileSync(join(dataDir, 'last-result.json'), 'utf8'));
@@ -337,19 +390,33 @@ export async function startService({
   });
 
   const scheduler = startScheduler({ queue, getConfig, store, ...(now ? { now } : {}), ...(tickMs ? { tickMs } : {}) });
-  sweep.ref = startSweep({ queue, getConfig, store, log, ...(now ? { now } : {}), ...(sweepTimers ?? {}) });
+  // Which sites run a headed Chrome right now: <data>/browser-mode.json, as the
+  // pool's BrowserMode writes it when BigBasket switches (read fresh each time).
+  const modeFile = join(dataDir, 'browser-mode.json');
+  const isHeaded = (site) => !new BrowserMode({ file: modeFile, log: () => {} }).headless(site);
+  sweep.ref = startSweep({
+    queue, getConfig, store, log, isHeaded,
+    // The real machine: the host's load per core, and the data folder's free disk.
+    loadPerCore: hostLoadPerCore,
+    freeBytes: () => diskFreeBytes(dataDir),
+    ...(now ? { now } : {}),
+    ...(sweepTimers ?? {}),
+  });
   // Not with an injected test runner, which has no engine to check offers with.
   const offerSchedule = run ? null : startOfferSchedule({ queue, getConfig, store, log, ...(now ? { now } : {}), ...(tickMs ? { tickMs } : {}) });
   // Scheduled adds (master switch off until the user turns it on in Settings).
   const addSchedule = run ? null : (await import('./scheduled-adds.js')).startAddSchedule({ queue, dataDir, getConfig, store, log, ...(now ? { now } : {}), ...(tickMs ? { tickMs } : {}) });
-  const sw = getConfig().sweep ?? {};
+  const sw = sweepSettings(getConfig());
   const sched = getConfig().schedules.filter((s) => s.enabled !== false).map((s) => `${s.name} ${s.times.join('/')} [${s.sites.join(',')}]`);
   log(`Jhola service on ${server.url} (bind ${server.host}); data ${dataDir}; tz ${cfg.timezone}`);
   log(`schedules: ${sched.join('; ') || 'none'}`);
   log(
-    sw.enabled === false
+    !sw.enabled
       ? 'catalogue sweep: off'
-      : `catalogue sweep: ${sw.minItems ?? 2}–${sw.maxItems ?? 4} products every ${sw.minGapMinutes ?? 5}–${sw.maxGapMinutes ?? 20} min; next ${sweep.ref.status().nextAt}`,
+      : `catalogue sweep: ${sw.minItems}–${sw.maxItems} products every ${sw.minGapMinutes}–${sw.maxGapMinutes} min, `
+        + `${sw.windows.length ? `hours ${sw.windows.join(', ')} (${cfg.timezone})` : 'any time'}, at most ${sw.maxRunsPerDay} runs a day, `
+        + `${sw.parallelSites} site(s) at a time, `
+        + `${sw.autoPause ? `a site that blocks it paused ${sw.pauseHours}–${sw.maxPauseHours} h` : 'no pausing after a block'}; next ${sweep.ref.status().nextAt}`,
   );
 
   return {

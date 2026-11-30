@@ -137,6 +137,54 @@ test('milkbasket searches only the main account, even with extra accounts', asyn
   assert.deepEqual(used, []);
 });
 
+test('a sweep job (extraAccounts: false, concurrency) searches only the main account, a few sites at a time', async () => {
+  const used = [];
+  const seen = [];
+  const res = await compareBasket({
+    items: 'toor dal 1kg',
+    platforms: ['instamart', 'zepto'],
+    config,
+    pool: { account: 'main' },
+    accounts: accountsFake([{ id: 'main', name: 'Main' }, { id: 'a2', name: 'Amma' }]),
+    poolSet: poolSetFake(used),
+    extraAccounts: false,
+    concurrency: 2,
+    retryBlocked: false,
+    search: async ({ sites, queries, concurrency, retryBlocked }) => {
+      seen.push([concurrency, retryBlocked]);
+      return sites.map((site) => ({ platform: site, available: true, error: null, errorKind: null, partialFailures: [], failures: [], resultsByQuery: { [queries[0]]: [row('Basic Toor Dal 1 kg', 159)] } }));
+    },
+  });
+  assert.deepEqual(used, [], 'no extra account browser');
+  assert.deepEqual(seen, [[2, false]], 'a few sites at a time, and a block is not retried');
+  assert.equal(res.platforms.find((p) => p.platform === 'instamart').lines[0].lineTotal, 159);
+  // Without the options (manual and scheduled runs): every account, every site at once, one retry after a block.
+  seen.length = 0;
+  await compareBasket({
+    items: 'toor dal 1kg', platforms: ['instamart'], config, pool: { account: 'main' },
+    accounts: accountsFake([{ id: 'main', name: 'Main' }, { id: 'a2', name: 'Amma' }]), poolSet: poolSetFake(used),
+    search: async ({ sites, queries, concurrency, retryBlocked }) => { seen.push([concurrency, retryBlocked]); return sites.map((site) => ({ platform: site, available: true, error: null, errorKind: null, partialFailures: [], failures: [], resultsByQuery: { [queries[0]]: [] } })); },
+  });
+  assert.deepEqual(used, ['instamart:a2']);
+  assert.deepEqual(seen, [[undefined, undefined], [undefined, undefined]], 'main search and the extra account: no limit, the default retry');
+  // A sweep that also searches extra accounts (extraAccounts: true) doesn't retry a block there either.
+  seen.length = 0;
+  used.length = 0;
+  await compareBasket({
+    items: 'toor dal 1kg', platforms: ['instamart'], config, pool: { account: 'main' }, retryBlocked: false,
+    accounts: accountsFake([{ id: 'main', name: 'Main' }, { id: 'a2', name: 'Amma' }]), poolSet: poolSetFake(used),
+    search: async ({ sites, queries, retryBlocked }) => { seen.push(retryBlocked); return sites.map((site) => ({ platform: site, available: true, error: null, errorKind: null, partialFailures: [], failures: [], resultsByQuery: { [queries[0]]: [] } })); },
+  });
+  assert.deepEqual([used, seen], [['instamart:a2'], [false, false]]);
+  // "Get for missing only" passes it on too.
+  seen.length = 0;
+  await compareBasket({
+    items: 'toor dal 1kg', platforms: ['zepto'], config, pool: {}, retryBlocked: false, only: { zepto: ['toor dal 1kg'] },
+    search: async ({ sites, queries, retryBlocked }) => { seen.push(retryBlocked); return sites.map((site) => ({ platform: site, available: true, error: null, errorKind: null, partialFailures: [], failures: [], resultsByQuery: { [queries[0]]: [] } })); },
+  });
+  assert.deepEqual(seen, [false]);
+});
+
 test('a ₹1 deal among the candidates becomes a deal and never lowers the total', async () => {
   const res = await compareBasket({
     items: 'tomato 1kg',

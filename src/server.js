@@ -111,7 +111,8 @@ function html(res, file) {
  * @param {import('./limits.js').SiteLimiter} [opts.limiter]  request budget shared with the engine
  * @param {import('./engine/login.js').LoginManager} [opts.login]   mobile + OTP sign-ins (default: uses the engine's Chrome)
  * @param {string} [opts.dataDir]
- * @param {{ status(): object, runOnce(o?: object): object }} [opts.sweep]  catalogue sweep (src/sweep.js)
+ * @param {{ status(): object, runOnce(o?: object): object, resume?(o: { site?: string, all?: boolean }): object }} [opts.sweep]
+ *   catalogue sweep (src/sweep.js)
  * @returns {Promise<{url: string, port: number, queue: JobQueue, close: () => Promise<void>}>}
  */
 export function startServer({
@@ -155,6 +156,11 @@ export function startServer({
     for (const res of clients) res.write(frame);
   };
   const jobInfo = (id) => store?.getJob?.(id) ?? jobs.get(id) ?? null;
+  // The sweep's status with each paused site's label (the names /api/meta gives the page).
+  const sweepView = (st) => st && {
+    ...st,
+    paused: (st.paused ?? []).map((p) => ({ site: p.site, label: SITES[p.site]?.label ?? p.site, until: p.until, strikes: p.strikes, reason: p.reason })),
+  };
 
   const onProgress = (jobId, event) => broadcast('progress', { jobId, event });
   const onDone = (jobId, outcome) => {
@@ -167,7 +173,12 @@ export function startServer({
     if (ok && outcome) results.set(jobId, outcome);
     if (ok && outcome && !offers) {
       latestJobId = jobId;
-      saveLatest(outcome);
+      // A throw here would end the process (ENOSPC, 2026-11-28/29); the result stays in memory.
+      try {
+        saveLatest(outcome);
+      } catch (err) {
+        console.warn(`[${new Date().toISOString()}] could not save the latest result: ${err.code ?? err.message}`);
+      }
     }
     while (results.size > KEEP_RESULTS) results.delete(results.keys().next().value);
     broadcast('done', { jobId, ok, error: ok ? undefined : outcome.message, ...(offers ? { kind: outcome.kind } : {}) });
@@ -297,7 +308,17 @@ export function startServer({
 
       if (req.method === 'GET' && path === '/api/sweep') {
         if (!sweep) return json(res, 404, { error: 'The catalogue sweep runs only in the service (jhola serve).' });
-        return json(res, 200, sweep.status());
+        return json(res, 200, sweepView(sweep.status()));
+      }
+
+      // End the sweep's pause of a site that blocked it ({ site }) or of every site ({ all: true }).
+      if (req.method === 'POST' && path === '/api/sweep/resume') {
+        if (!sweep?.resume) return json(res, 404, { error: 'The catalogue sweep runs only in the service (jhola serve).' });
+        const b = await readJson(req);
+        if (b.all === true) return json(res, 200, sweepView(sweep.resume({ all: true })));
+        if (typeof b.site !== 'string' || !b.site) return json(res, 400, { error: 'Pass { "site": "<site id>" } or { "all": true }.', field: 'site' });
+        if (!ALL_PLATFORMS.includes(b.site)) return json(res, 400, { error: `Unknown site "${b.site}". Available: ${ALL_PLATFORMS.join(', ')}`, field: 'site' });
+        return json(res, 200, sweepView(sweep.resume({ site: b.site })));
       }
 
       if (req.method === 'POST' && path === '/api/sweep/run') {

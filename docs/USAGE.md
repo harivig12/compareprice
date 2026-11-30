@@ -35,8 +35,11 @@ node scripts/verify-runs.js       # did today's scheduled runs happen?
 ```bash
 docker build -t jhola:latest .
 docker run -d --name jhola --restart unless-stopped -p 127.0.0.1:7777:7777 \
-  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g jhola:latest
+  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g \
+  --cpus=4 --memory=4g --log-opt max-size=10m --log-opt max-file=3 jhola:latest
 ```
+
+The container may use at most 4 cores and 4 GB, and keeps 3 log files of 10 MB. On a machine with fewer than 4 cores, lower `--cpus` (with compose: `JHOLA_CPUS=2 docker compose up -d`); Docker refuses more cores than the machine has.
 
 ### Native
 
@@ -127,7 +130,9 @@ Config lives in `<data>/config.json` (`~/.basket` natively, `~/basket-data` in D
   ],
   "timezone": "Asia/Kolkata",
   "server": { "host": "127.0.0.1", "port": 7777 },
-  "sweep": { "enabled": true, "sites": [], "minItems": 2, "maxItems": 4, "minGapMinutes": 5, "maxGapMinutes": 20, "staleHours": 24 },
+  "sweep": { "enabled": true, "sites": [], "minItems": 2, "maxItems": 4, "minGapMinutes": 5, "maxGapMinutes": 20, "staleHours": 24,
+             "windows": [], "maxRunsPerDay": 100, "busyLoad": 0.6, "minFreeGB": 3, "parallelSites": 2, "extraAccounts": false, "headedSites": true,
+             "autoPause": true, "pauseHours": 2, "maxPauseHours": 24 },
   "deals": { "minDiscountPct": 80, "times": ["07:00", "18:00"], "zeptoCart": true, "instamartCart": true },
   "browser": { "idleCloseMs": 300000, "blockMedia": true },
   "results": { "keepDays": 60 }
@@ -197,7 +202,7 @@ About 230 products are listed as synonym sets in `src/catalog-data.js`: a canoni
 
 ## Catalogue sweep
 
-Every 5–20 minutes at random, the service queues 2–4 catalogue products that have no saved price yet (or an old one), at most once a day each, and never while another job is running. That way a new search often already has an answer. Configure it in `config.json → sweep` or on `/settings`. Run a batch now with `jhola sweep-now`. Details: [docs/OPERATIONS.md](OPERATIONS.md#catalogue-sweep).
+Every 5–20 minutes at random, the service queues 2–4 catalogue products that have no saved price yet (or an old one), at most once a day each, and never while another job is running. That way a new search often already has an answer. To keep the PC responsive it skips while the PC is busy or the disk is nearly full, searches two sites at a time and only the main accounts; you can also give it hours (e.g. 23:00–07:00) and a daily limit. A site that blocks or rate-limits it is left out of the sweep for 2 hours, longer each time it happens again (Settings shows it, with Resume); your own runs still search it. Configure it in Settings → Background price sweep or in `config.json → sweep`. Run a batch now with `jhola sweep-now`. Details: [docs/OPERATIONS.md](OPERATIONS.md#catalogue-sweep).
 
 ---
 

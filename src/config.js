@@ -70,6 +70,10 @@ export const DEFAULT_CONFIG = Object.freeze({
   // Catalogue sweep (src/sweep.js): every minGap–maxGap minutes, queue
   // minItems–maxItems catalogue products that have no saved price yet.
   // sites: [] means the sites above.
+  // One run measured 4–6 of 8 cores for ~50 s and 2.6 GB (2026-11-30). The
+  // user chose "all day, but lighter": any time of day, but never on a busy
+  // PC or a nearly full disk, two sites at a time and the main accounts only
+  // (docs/OPERATIONS.md#catalogue-sweep). Every key is in Settings.
   sweep: {
     enabled: true,
     sites: [],
@@ -78,6 +82,27 @@ export const DEFAULT_CONFIG = Object.freeze({
     minGapMinutes: 5,
     maxGapMinutes: 20,
     staleHours: 24,
+    // "HH:MM-HH:MM" in `timezone`; a range may wrap midnight. [] = any time.
+    windows: [],
+    // Sweep jobs a day at most (~80 a day was measured; this stops a runaway).
+    maxRunsPerDay: 100,
+    // Skip while the 1-minute load average per core is above this (0 = off).
+    busyLoad: 0.6,
+    // Skip while the data folder's disk has less than this many GB free (0 = off).
+    minFreeGB: 3,
+    // Also search extra signed-in accounts (Instamart's second account: more 429s).
+    extraAccounts: false,
+    // Also search sites whose Chrome runs headed (BigBasket after bot walls; heavier).
+    headedSites: true,
+    // Sites one sweep job searches at the same time.
+    parallelSites: 2,
+    // A site that blocks or rate-limits a sweep job is left out of the sweep
+    // for pauseHours, doubled each time it happens again (up to maxPauseHours);
+    // manual and scheduled runs still search it. Instamart answered 429 132
+    // times in 4 days while its 10-minute rest was shorter than the sweep's gap.
+    autoPause: true,
+    pauseHours: 2,
+    maxPauseHours: 24,
   },
 });
 
@@ -215,6 +240,24 @@ export function validateConfig(cfg, knownSites) {
   }
   if (Number(sw.minItems) > Number(sw.maxItems)) return bad('sweep.maxItems', 'maxItems must be at least minItems');
   if (Number(sw.minGapMinutes) > Number(sw.maxGapMinutes)) return bad('sweep.maxGapMinutes', 'maxGapMinutes must be at least minGapMinutes');
+  if (sw.windows != null) {
+    if (!Array.isArray(sw.windows)) return bad('sweep.windows', 'sweep hours must be a list of "HH:MM-HH:MM" ranges');
+    for (const w of sw.windows) {
+      const [from, to, extra] = String(w).split('-');
+      if (extra != null || !HHMM.test(String(from)) || !HHMM.test(String(to))) return bad('sweep.windows', `"${w}" is not a 24-hour HH:MM-HH:MM range`);
+      if (from === to) return bad('sweep.windows', `"${w}" starts and ends at the same time`);
+    }
+  }
+  const within = (v, lo, hi) => typeof v !== 'boolean' && v !== '' && Number(v) >= lo && Number(v) <= hi;
+  const whole = (v, lo, hi) => within(v, lo, hi) && Number.isInteger(Number(v));
+  if (sw.maxRunsPerDay != null && !whole(sw.maxRunsPerDay, 1, 1000)) return bad('sweep.maxRunsPerDay', 'runs per day must be a whole number from 1 to 1000');
+  if (sw.busyLoad != null && !within(sw.busyLoad, 0, 4)) return bad('sweep.busyLoad', 'load per core must be 0 (off) to 4');
+  if (sw.minFreeGB != null && !within(sw.minFreeGB, 0, 100)) return bad('sweep.minFreeGB', 'free disk must be 0 to 100 GB');
+  if (sw.parallelSites != null && !whole(sw.parallelSites, 1, 8)) return bad('sweep.parallelSites', 'sites at once must be a whole number from 1 to 8');
+  for (const k of ['extraAccounts', 'headedSites', 'autoPause']) if (sw[k] != null && typeof sw[k] !== 'boolean') return bad(`sweep.${k}`, 'must be true or false');
+  if (sw.pauseHours != null && !within(sw.pauseHours, 0.25, 48)) return bad('sweep.pauseHours', 'a pause must be 0.25 to 48 hours');
+  const firstPause = sw.pauseHours != null ? Number(sw.pauseHours) : 2;
+  if (sw.maxPauseHours != null && !within(sw.maxPauseHours, firstPause, 168)) return bad('sweep.maxPauseHours', `the longest pause must be ${firstPause} (the first pause) to 168 hours`);
   try {
     new Intl.DateTimeFormat('en', { timeZone: cfg.timezone });
   } catch {

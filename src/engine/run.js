@@ -1,9 +1,12 @@
 /**
  * Self-healing search runner.
  *
- * One worker per site (parallel); queries within a site run sequentially.
+ * One worker per site (parallel, or at most `concurrency` sites at a time);
+ * queries within a site run sequentially.
  * Per query: search -> on session/blocked (or empty first query) refresh the
  * tab and retry once -> DOM-extractor fallback -> record a classified failure.
+ * With `retryBlocked: false` (the catalogue sweep) a `blocked` answer is final
+ * for the query: no reload, no retry, no DOM fallback.
  * Returns the searchPlatform envelope plus `errorKind` and `failures`.
  */
 import { EXTRACTORS } from '../extract/index.js';
@@ -59,7 +62,7 @@ async function domFallback(tab, key, query, extractors) {
   return normalizeRows(out?.rows);
 }
 
-async function searchQuery({ siteId, site, query, first, pool, emit, extractors, limiter, signal }) {
+async function searchQuery({ siteId, site, query, first, pool, emit, extractors, limiter, signal, retryBlocked = true }) {
   // One search = one unit of the site's budget; waits its turn when needed.
   const attempt = async () => {
     await limiter?.acquire(siteId, { signal, onWait: (w) => w.waitMs >= 1500 && emit({ type: 'wait', site: siteId, waitMs: w.waitMs, reason: w.reason }) });
@@ -78,6 +81,11 @@ async function searchQuery({ siteId, site, query, first, pool, emit, extractors,
   if (err?.code === 'resting') return { rows: [], failure: { query, kind: 'blocked', code: 'resting', message: err.message } };
 
   const kind = err ? classify(err) : null;
+  // A background job (the sweep) takes a refusal as final: the retry and the
+  // DOM fallback are two more requests to a site that just said no (Instamart
+  // answered 429 132 times in 4 days, 2026-11-30), and a fallback that renders
+  // would hide the block the sweep pauses the site for. A session retry stays.
+  if (kind === 'blocked' && !retryBlocked) return { rows: [], failure: { query, kind, message: err.message } };
   const retryable = err ? kind === 'session' || kind === 'blocked' : first && rows.length === 0;
   if (retryable) {
     emit({ type: 'retry', site: siteId, query, kind: kind ?? 'not_found', message: err ? err.message : `${siteId}: no results on first query` });
@@ -111,7 +119,7 @@ async function searchQuery({ siteId, site, query, first, pool, emit, extractors,
   return { rows: rows ?? [], failure: null };
 }
 
-async function runSite({ siteId, queries, pool, onProgress, signal, sitesImpl, extractors, limiter }) {
+async function runSite({ siteId, queries, pool, onProgress, signal, sitesImpl, extractors, limiter, retryBlocked }) {
   const emit = (e) => { try { onProgress?.(e); } catch { /* observer bug */ } };
   const site = sitesImpl[siteId];
   const total = queries.length;
@@ -142,7 +150,7 @@ async function runSite({ siteId, queries, pool, onProgress, signal, sitesImpl, e
     }
     let res;
     try {
-      res = await searchQuery({ siteId, site, query, first: i === 0, pool, emit, extractors, limiter, signal });
+      res = await searchQuery({ siteId, site, query, first: i === 0, pool, emit, extractors, limiter, signal, retryBlocked });
     } catch (e) {
       res = { rows: [], failure: { query, kind: classify(e), message: e.message } };
     }
@@ -181,16 +189,46 @@ async function runSite({ siteId, queries, pool, onProgress, signal, sitesImpl, e
 }
 
 /**
+ * `fn` over `items` with at most `limit` calls in flight; results keep the
+ * order of `items`. No limit (or one at least as large as the list) is a plain
+ * Promise.all. After a failure no new item is started.
+ */
+export async function mapLimit(items, limit, fn) {
+  const n = Math.floor(Number(limit));
+  if (!(n >= 1) || n >= items.length) return Promise.all(items.map((x, i) => fn(x, i)));
+  const out = new Array(items.length);
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      const i = next++;
+      try {
+        out[i] = await fn(items[i], i);
+      } catch (e) {
+        failed = true;
+        throw e;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: n }, worker));
+  return out;
+}
+
+/**
  * @param {{ sites: string[], queries: string[], pool: { tab(id): Promise<any>, refresh(id): Promise<void> },
  *           onProgress?: (e: object) => void, signal?: AbortSignal,
- *           sitesImpl?: Record<string, object>, extractors?: Record<string, object> }} opts
+ *           sitesImpl?: Record<string, object>, extractors?: Record<string, object>,
+ *           concurrency?: number, retryBlocked?: boolean }} opts
+ *   concurrency: how many sites are searched at the same time (default: all
+ *   of them). The catalogue sweep uses 2 so a background job never loads every
+ *   site's tab, and BigBasket's own Chrome, at once.
+ *   retryBlocked: false (the sweep) ends a site's part at its first `blocked`
+ *   answer, without the reload-and-retry or the DOM fallback (default: true).
  * @returns {Promise<Array<{platform:string, available:boolean, error:string|null, partialFailures:string[],
  *           resultsByQuery:Record<string, object[]>, errorKind:string|null,
  *           failures:Array<{query:string, kind:string, message:string}>}>>}
  */
-export async function runSearch({ sites, queries, pool, onProgress, signal, sitesImpl, extractors = EXTRACTORS, limiter = null }) {
+export async function runSearch({ sites, queries, pool, onProgress, signal, sitesImpl, extractors = EXTRACTORS, limiter = null, concurrency = Infinity, retryBlocked = true }) {
   const impl = sitesImpl ?? (await defaultSites());
-  return Promise.all(
-    sites.map((siteId) => runSite({ siteId, queries, pool, onProgress, signal, sitesImpl: impl, extractors, limiter })),
-  );
+  return mapLimit(sites, concurrency, (siteId) => runSite({ siteId, queries, pool, onProgress, signal, sitesImpl: impl, extractors, limiter, retryBlocked }));
 }

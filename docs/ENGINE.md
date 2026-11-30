@@ -6,7 +6,8 @@ Read this before changing anything under `src/engine/`. Recon evidence and the h
 
 ```
 compareBasket()                       src/compare.js
-  └─ runSearch({sites, queries})      src/engine/run.js     one worker per site (parallel),
+  └─ runSearch({sites, queries})      src/engine/run.js     one worker per site (parallel; at most
+       │                                                    `concurrency` at once, the sweep: 2),
        │                                                    queries in order within a site
        ├─ pool.tab(site)              src/engine/pool.js    one Chrome, one warm tab per site
        │    ├─ setUserAgent           real UA, "Headless" removed, matching client hints
@@ -17,6 +18,7 @@ compareBasket()                       src/compare.js
        │    └─ pageFetch(tab, url)    fetch() runs INSIDE the page: real cookies, TLS, CORS
        │         └─ expectJson        HTTP/body → SiteError kind
        ├─ on session/blocked (or empty first query): wait retryAfterMs, pool.refresh, retry once
+       │    (a sweep job, retryBlocked: false: a blocked answer is final, no retry or fallback)
        ├─ still failing + site.domFallback: render the search page, run src/extract/<id>.js
        └─ circuit breaker: blocked / unserviceable / broken page ⇒ skip the site's remaining queries
 ```
@@ -32,6 +34,7 @@ Running inside the tab gets all of that for free. It's also why nothing is hardc
 `src/engine/chrome.js` launches `--headless=new` Chrome. It uses a persistent `--user-data-dir` (`<data>/chrome-profile`) and passes these flags:
 - `--disable-blink-features=AutomationControlled`
 - the background-throttling flags, so parallel tabs keep working
+- `--disable-dev-shm-usage` only when `/dev/shm` is missing or smaller than 512 MB (`chromeArgs({ shmBytes })`); otherwise Chrome's shared memory stays in `/dev/shm` (1 GB in the container) instead of going to `/tmp` on disk
 
 Every tab also gets `Emulation.setFocusEmulationEnabled`, for the same reason.
 
@@ -55,7 +58,7 @@ Other launch rules:
 | Kind | Meaning | Runner does |
 |---|---|---|
 | `session` | 401/419, or the page never issued the request whose headers we copy | refresh tab, retry once, then DOM fallback |
-| `blocked` | 403/429, HTML where JSON was expected, a bot-wall page, a CORS-less gateway error ("Failed to fetch"), Instamart's in-body `statusCode: 429` | wait `retryAfterMs` if set, refresh, retry once, then DOM fallback; then stop the site (circuit breaker) |
+| `blocked` | 403/429, HTML where JSON was expected, a bot-wall page, a CORS-less gateway error ("Failed to fetch"), Instamart's in-body `statusCode: 429` | wait `retryAfterMs` if set, refresh, retry once, then DOM fallback; then stop the site (circuit breaker). A sweep job (`retryBlocked: false`) skips the retry and the fallback and stops the site at once; the sweep then pauses the site (docs/OPERATIONS.md#catalogue-sweep) |
 | `unserviceable` | the site doesn't deliver to the location, the location couldn't be set, or BigBasket's all-₹1 placeholder prices | no retry; stop the site |
 | `timeout` | the request ran into its deadline (20 s) | retry via fallback |
 | `parse` | the payload shape changed (e.g. product cards without prices) | DOM fallback; for DOM-only sites, stop the site |
