@@ -17,4 +17,16 @@ services:
       TZ: Asia/Kolkata
     # Chrome needs more than Docker's default 64 MB /dev/shm.
     shm_size: 1gb
+    # Caps: one catalogue sweep run took 4–6 of 8 cores and 2.6 GB (2026-11-30).
+    # Change them with JHOLA_CPUS / JHOLA_MEMORY (shell or .env), not here;
+    # JHOLA_CPUS may not exceed this machine's cores. Applies when the
+    # container is recreated (docker compose up -d), not on a restart.
+    cpus: ${JHOLA_CPUS:-4}
+    mem_limit: ${JHOLA_MEMORY:-4g}
+    # Rotate the container log: at most 3 files of 10 MB.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     init: false # tini is the image entrypoint
