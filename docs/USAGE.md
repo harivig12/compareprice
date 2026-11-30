@@ -250,7 +250,7 @@ Operations, monitoring and troubleshooting: **[docs/OPERATIONS.md](OPERATIONS.md
 - The UI and API have **no authentication**. `POST /api/compare` makes the service browse sites on your behalf.
   - Natively the server binds `127.0.0.1`.
   - In Docker it listens on `0.0.0.0` inside the container, but compose publishes it on `127.0.0.1:7777` only.
-  - Opening it to your LAN (`"7777:7777"`) lets anyone on that network run jobs and change the config.
+  - Opening it to your LAN (`JHOLA_BIND=0.0.0.0` in `.env`, then `docker compose up -d`; leave `docker-compose.yml` as it is) lets anyone on that network run jobs and change the config. See [environment variables](install/environment-variables.md).
 - In Docker, Chrome runs with `--no-sandbox` (`JHOLA_CHROME_NO_SANDBOX=1`), because Docker blocks the user namespaces its sandbox needs. The container runs as the unprivileged `node` user with no added capabilities, and that is the isolation boundary.
 - No cookies or tokens are stored in source. Sessions live only in the browser profile under the data directory.
 

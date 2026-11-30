@@ -1,13 +1,17 @@
 # Operating the basket service
 
+Installing, upgrading and backing up are in their own pages: [requirements](install/requirements.md), [Docker Compose](install/docker-compose.md), [Portainer](install/portainer.md), [environment variables](install/environment-variables.md), [upgrading](install/upgrading.md), [backup and restore](administration/backup-and-restore.md) and [troubleshooting](administration/troubleshooting.md). This page is about the running service.
+
 ## What runs where
 
 | | Native | Docker (this machine) |
 |---|---|---|
-| Start | `node src/cli.js serve` | `docker compose up -d --build`, or the `docker run` line in the README |
-| Data dir | `~/.basket` (`BASKET_HOME` overrides) | `~/basket-data` on the host, mounted as `/data` |
-| URL | http://localhost:7777 | http://localhost:7777 (published on 127.0.0.1 only) |
+| Start | `node src/cli.js serve` | `scripts/deploy.sh`, a Portainer stack, or `docker compose up -d --build` ([install](install/docker-compose.md)) |
+| Data dir | `~/.jhola`, or `~/.basket` if it exists (`JHOLA_HOME` / `BASKET_HOME` overrides) | `JHOLA_DATA` on the host (here `/home/a/basket-data`), mounted as `/data` |
+| URL | http://localhost:7777 | http://localhost:7777. Compose and Portainer publish it on `JHOLA_BIND` (`127.0.0.1` unless set); `scripts/deploy.sh` publishes `7777:7777` on every interface. |
 | Restarts | no | `restart: unless-stopped`; Docker is enabled at boot |
+
+Back up the whole folder, with `basket.db` copied safely: `scripts/backup.sh` ([backup and restore](administration/backup-and-restore.md)).
 
 **Data dir contents:**
 
@@ -71,7 +75,7 @@ One-time store clean-ups (spelling folds, refused rows) run once per `CLEANUP_VE
 
 On startup the store:
 - folds item spellings into one key (`toor dal 1 kg` = `toor dal 1kg`)
-- deletes saved rows the current matcher refuses (e.g. Moong Dal saved under "toor dal" by the older matcher), and logs `store: removed N saved price(s)…`
+- sets aside saved rows the current matcher refuses (e.g. Moong Dal saved under "toor dal" by the older matcher) in `prices.hidden`, never deleting them, and logs `store: set aside N saved price(s)…`
 
 ## Product catalogue and synonyms
 
@@ -94,7 +98,7 @@ The guide (`src/ui/guide.html`) is a static page, so it can be published for fre
 The user guide at `/guide` covers this step by step. In short:
 
 - **Natively:** run `jhola serve --host=0.0.0.0`.
-- **With Docker:** change the compose port line to `"7777:7777"`.
+- **With Docker Compose or Portainer:** set `JHOLA_BIND=0.0.0.0` in `.env` or the stack, and recreate the container. `scripts/deploy.sh` already publishes on every interface.
 - **Then:** open `http://<computer-ip>:7777` on a phone that is on the same Wi-Fi.
 
 The page has no login, so only do this on a trusted home network.
@@ -215,7 +219,7 @@ docker exec jhola node src/cli.js history "toor dal 1kg"
 Run this from the repository folder:
 
 ```bash
-BASKET_DATA=/home/a/basket-data scripts/deploy.sh      # SKIP_TESTS=1 to skip npm test
+JHOLA_DATA=/home/a/basket-data scripts/deploy.sh       # SKIP_TESTS=1 to skip npm test; BASKET_DATA also works
 ```
 
 The script:
@@ -224,28 +228,16 @@ The script:
 - **rolls back on its own** if `/health` doesn't answer within 60 s;
 - removes only this project's untagged leftover builds (label `org.opencontainers.image.title=jhola`).
 
-It starts the container with `--cpus=4 --memory=4g` and a rotating log (`--log-opt max-size=10m --log-opt max-file=3`). Other caps: `JHOLA_CPUS=2 JHOLA_MEMORY=3g scripts/deploy.sh` (it checks them before stopping anything, and uses at most this machine's cores). With compose, set `JHOLA_CPUS` / `JHOLA_MEMORY` in the shell or `.env`. A new cap needs the container **recreated** (the next deploy, or `docker compose up -d`); a restart keeps the old one.
+It starts the container with `--cpus=4 --memory=4g` and a rotating log (`--log-opt max-size=10m --log-opt max-file=3`). Other caps: `JHOLA_CPUS=2 JHOLA_MEMORY=3g scripts/deploy.sh` (it checks them before stopping anything, and uses at most this machine's cores). With compose or Portainer, set `JHOLA_CPUS` / `JHOLA_MEMORY` in `.env` or the stack's variables. A new cap needs the container **recreated** (the next deploy, `docker compose up -d`, or a stack redeploy); a restart keeps the old one.
+
+The port is `7777:7777` on every interface unless set: `JHOLA_BIND=127.0.0.1` keeps it to this computer, `JHOLA_PORT=7778` picks another host port, and a full `BASKET_PORTS` value (`127.0.0.1:7777:7777`) wins over both. The health checks follow the host port. The script does not read `.env`.
 
 The data folder and volumes are never touched. Use this script instead of a hand-typed `docker build && docker run`, because each hand deploy used to leave ~1.1 GB behind (docs/diagnosis/2026-11-20-docker-disk-cleanup.md).
 
 ## Upgrading
 
-```bash
-docker build -t jhola:latest . && docker rm -f jhola && \
-docker run -d --name jhola --restart unless-stopped -p 127.0.0.1:7777:7777 \
-  -v ~/basket-data:/data -e TZ=Asia/Kolkata --shm-size=1g \
-  --cpus=4 --memory=4g --log-opt max-size=10m --log-opt max-file=3 jhola:latest
-```
-
-The data dir survives upgrades.
+Step by step for Portainer, Docker Compose and this script, what is kept, and how to roll back: [upgrading](install/upgrading.md). The data dir survives upgrades. Moving this host from `scripts/deploy.sh` to a Portainer stack: [Portainer](install/portainer.md#moving-from-scriptsdeploysh-or-docker-run-to-a-portainer-stack).
 
 ### Upgrading from before the rename (1.1 → 1.2)
 
-The project is now called Jhola. The container is now `jhola` instead of `basket`, and the image is `jhola:latest` instead of `compareprice:latest`. Remove the old container once, or the new one can't take port 7777:
-
-```bash
-docker rm -f basket
-docker compose up -d --build
-```
-
-Nothing else moves. `~/basket-data` (Docker) and `~/.basket` (native) keep being used, so saved prices, sessions and settings carry over. The old `basket` command and every `BASKET_*` setting still work next to the new `jhola` command and `JHOLA_*` settings.
+The container is now `jhola` instead of `basket`, and the image `jhola:latest` instead of `compareprice:latest`. Remove the old container once (`docker rm -f basket`), because it holds port 7777. `~/basket-data` (Docker) and `~/.basket` (native) keep being used, and the old `basket` command and every `BASKET_*` setting still work next to `jhola` and `JHOLA_*`. Details: [upgrading](install/upgrading.md#upgrading-from-before-the-rename-11--12-and-later).

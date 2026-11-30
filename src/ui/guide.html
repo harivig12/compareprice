@@ -239,9 +239,10 @@
     <a class="brand" href="./"><span class="mark"><img src="icon.svg" alt="" width="34" height="34"></span>Jhola</a>
     <nav aria-label="Main">
       <a class="app-only" href="/"><svg class="ico"><use href="#i-scale"/></svg><span>Compare</span></a>
+      <a class="app-only" href="/activity"><svg class="ico"><use href="#i-clock"/></svg><span>Activity</span></a>
       <a class="app-only" href="/settings"><svg class="ico"><use href="#i-gear"/></svg><span>Settings</span></a>
       <a href="./" aria-current="page"><svg class="ico"><use href="#i-book"/></svg><span>Guide</span></a>
-      <a class="static-only" href="https://github.com/harivig12/jhola"><svg class="ico"><use href="#i-github"/></svg><span>GitHub</span></a>
+      <a class="static-only" href="https://github.com/harivig12/compareprice"><svg class="ico"><use href="#i-github"/></svg><span>GitHub</span></a>
     </nav>
   </header>
 
@@ -252,7 +253,7 @@
     <p class="lede">Write your list once. Jhola checks the top quick-commerce sites at your address. It tells you where the whole basket costs least, and where each item does. Use it on the computer it runs on, or on your phone over home Wi-Fi.</p>
     <div class="ctas">
       <a class="btn app-only" href="/">Open the app <svg class="ico"><use href="#i-arrow"/></svg></a>
-      <a class="btn static-only" href="https://github.com/harivig12/jhola"><svg class="ico"><use href="#i-github"/></svg>Get it on GitHub</a>
+      <a class="btn static-only" href="https://github.com/harivig12/compareprice"><svg class="ico"><use href="#i-github"/></svg>Get it on GitHub</a>
       <a class="btn secondary" href="#web"><svg class="ico"><use href="#i-laptop"/></svg>Website steps</a>
       <a class="btn secondary" href="#phone"><svg class="ico"><use href="#i-phone"/></svg>Phone steps</a>
     </div>
@@ -299,7 +300,7 @@
     </div>
     <div class="static-only" style="margin-bottom:1rem">
 <pre class="cmd"><span class="c"># get the code</span>
-git clone https://github.com/harivig12/jhola.git
+git clone https://github.com/harivig12/compareprice.git jhola
 cd jhola</pre>
     </div>
     <div class="quick">
@@ -439,7 +440,7 @@ node src/cli.js serve</pre>
           <p>By default the service only answers on the computer it runs on. To open it to your home network, do one of these:</p>
           <div class="os">
             <div><b>Without Docker</b><code>node src/cli.js serve --host=0.0.0.0</code></div>
-            <div><b>With Docker</b>In <code>docker-compose.yml</code>, change <code>"127.0.0.1:7777:7777"</code> to <code>"7777:7777"</code>, then run <code>docker compose up -d</code>.</div>
+            <div><b>With Docker</b>In <code>.env</code>, set <code>JHOLA_BIND=0.0.0.0</code>, then run <code>docker compose up -d</code> (it recreates the container; a restart alone keeps the old setting). Leave <code>docker-compose.yml</code> as it is.</div>
           </div>
           <p style="margin-top:.6rem">If Windows asks about the firewall, allow access on <b>private</b> networks only.</p>
         </div>
@@ -501,7 +502,7 @@ node src/cli.js serve</pre>
 
     <div class="note warn glass" role="note">
       <svg class="ico"><use href="#i-alert"/></svg>
-      <div><h3>Keep it on your home Wi-Fi</h3><p>The page has no login. Once it listens on <b>0.0.0.0</b> or port <b>7777:7777</b>, anyone on the same network can run comparisons and change your settings. Never forward port 7777 to the internet or use it on public Wi-Fi. To lock it down again, go back to the default <code>127.0.0.1</code>.</p></div>
+      <div><h3>Keep it on your home Wi-Fi</h3><p>The page has no login. Once it listens on <b>0.0.0.0</b> (in Docker, <code>JHOLA_BIND=0.0.0.0</code>), anyone on the same network can run comparisons and change your settings. Never forward port 7777 to the internet or use it on public Wi-Fi. To lock it down again, go back to the default <code>127.0.0.1</code> (in Docker, <code>JHOLA_BIND=127.0.0.1</code>, then <code>docker compose up -d</code>).</p></div>
     </div>
   </section>
 
@@ -573,7 +574,7 @@ node src/cli.js serve</pre>
     </div>
     <div class="faq">
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>"Could not start Chrome"</summary><p>Chrome is installed but the service didn't find it. Set <code>CHROME_PATH</code> to it, for example on Windows: <code>setx CHROME_PATH "C:\Program Files\Google\Chrome\Application\chrome.exe"</code>. Then restart the service.</p></details>
-      <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>The phone can't open the page</summary><p>Check that the phone and computer are on the same Wi-Fi, that the service listens on <code>0.0.0.0</code> (or Docker publishes <code>7777:7777</code>), and that the firewall allows port 7777 on private networks.</p></details>
+      <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>The phone can't open the page</summary><p>Check that the phone and computer are on the same Wi-Fi, that the service listens on <code>0.0.0.0</code> (in Docker, <code>JHOLA_BIND=0.0.0.0</code> in <code>.env</code>), and that the firewall allows port 7777 on private networks.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>Everything says "no saved price"</summary><p>Nothing has been checked for those items yet. Press <b>Get fresh prices</b> once, or wait for the next scheduled run or sweep.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>A run sits in "queued"</summary><p>Only one job runs at a time, so it's waiting for the one ahead of it. The <b>Activity</b> card shows what's running, and <b>Stop</b> cancels it.</p></details>
       <details class="glass"><summary><svg class="ico"><use href="#i-chev"/></svg>Did today's scheduled runs happen?</summary><p>Run <code>node scripts/verify-runs.js</code>. Every finished run is also written to <code>results/runs.jsonl</code> in the data folder.</p></details>
@@ -597,7 +598,7 @@ node src/cli.js serve</pre>
     </div>
   </section>
 
-  <footer>Jhola · totals are goods only unless you add fees · <a class="app-only" href="/">Open the app</a><span class="static-only"><a href="https://github.com/harivig12/jhola">GitHub</a> · <a href="https://github.com/harivig12/jhola/blob/main/CHANGELOG.md">Changelog</a> · MIT</span></footer>
+  <footer>Jhola · totals are goods only unless you add fees · <a class="app-only" href="/">Open the app</a><span class="static-only"><a href="https://github.com/harivig12/compareprice">GitHub</a> · <a href="https://github.com/harivig12/compareprice/blob/main/CHANGELOG.md">Changelog</a> · MIT</span></footer>
 </div>
 
 <script>
