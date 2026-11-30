@@ -6,7 +6,7 @@
  * docs/diagnosis/2026-11-16-api-platforms-failing.md).
  */
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readlinkSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { hostname as osHostname } from 'node:os';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { headedEnv } from './display.js';
@@ -70,11 +70,25 @@ export function clearStaleProfileLock(profileDir, { hostname = osHostname(), isA
   return { cleared: true, owner };
 }
 
+/** Below this, /dev/shm is too small for Chrome (Docker's default is 64 MB). */
+export const MIN_SHM_BYTES = 512 * 1024 * 1024;
+
+/** Size of /dev/shm in bytes, or null when there is none (macOS, Windows) or it can't be read. */
+export function devShmBytes(path = '/dev/shm') {
+  try {
+    const st = statfsSync(path);
+    return st.blocks * st.bsize;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * @param {{ port: number, profileDir: string, headless?: boolean, userAgent?: string }} opts
+ * @param {{ port: number, profileDir: string, headless?: boolean, userAgent?: string, shmBytes?: number|null }} opts
+ *   shmBytes: size of /dev/shm (default: measured; null = none)
  * @returns {string[]}
  */
-export function chromeArgs({ port, profileDir, headless = true, userAgent } = {}) {
+export function chromeArgs({ port, profileDir, headless = true, userAgent, shmBytes = devShmBytes() } = {}) {
   const args = [
     `--remote-debugging-port=${port}`,
     '--remote-debugging-address=127.0.0.1',
@@ -82,7 +96,10 @@ export function chromeArgs({ port, profileDir, headless = true, userAgent } = {}
     '--disable-blink-features=AutomationControlled',
     '--no-first-run',
     '--no-default-browser-check',
-    '--disable-dev-shm-usage',
+    // Only for a missing or small /dev/shm: the flag moves Chrome's shared
+    // memory to /tmp, which is disk inside the container, so it fills the disk
+    // instead of RAM. The image runs with --shm-size=1g, so there it is left out.
+    ...(shmBytes == null || !(shmBytes >= MIN_SHM_BYTES) ? ['--disable-dev-shm-usage'] : []),
     '--disable-features=Translate,MediaRouter',
     // One warm tab per site runs in parallel; background tabs must not be throttled.
     '--disable-background-timer-throttling',
