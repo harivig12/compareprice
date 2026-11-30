@@ -26,6 +26,10 @@
   header nav { margin-left:auto; }
   .bar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
   .bar .grow { flex:1 1 260px; min-width:200px; position:relative; }
+  /* The glass panels (backdrop-filter) each paint in their own layer, later ones on top:
+     lift the toolbar so the search suggestions open over "Your list", not under it.
+     Below the phone tab bar (40) and the tap tips (50). */
+  .bar { position:relative; z-index:30; }
   button { background:var(--btn); color:var(--btn-ink); border:1px solid var(--btn-border); border-radius:8px; padding:7px 14px; font-weight:600; cursor:pointer; font-size:14px; }
   button.secondary { background:var(--panel2); border-color:var(--line); color:var(--text); }
   button:disabled { opacity:.55; cursor:not-allowed; }
@@ -191,6 +195,7 @@
   .sug { position:absolute; left:0; right:0; top:100%; z-index:5; background:var(--panel2); border:1px solid var(--line); border-radius:8px; margin-top:2px; max-height:260px; overflow:auto; }
   .sug div { padding:6px 10px; cursor:pointer; display:flex; justify-content:space-between; gap:8px; }
   .sug div:hover, .sug div[aria-selected=true] { background:var(--hover); } .sug small { color:var(--dim); }
+  .sug .hint { color:var(--dim); font-size:12px; font-weight:400; }
   .errors li { margin:4px 0; } .errors .kind { font-family:ui-monospace,monospace; color:var(--bad); }
   .jobs { width:100%; border-collapse:collapse; font-size:13px; } .jobs td, .jobs th { text-align:left; padding:4px 6px; border-bottom:1px solid var(--line); }
   .muted { color:var(--dim); } .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
@@ -891,7 +896,14 @@ async function fetchSug() {
   if (!q) { hideSug(); return; }
   sugItems = await (await fetch('/api/suggest?q=' + encodeURIComponent(q))).json();
   const dmy = (d) => (d ? d.split('-').reverse().map((x, i) => (i === 2 ? x.slice(2) : x)).join('/') : '');
-  $('sug').innerHTML = sugItems.map((s, i) => `<div role="option" data-i="${i}"><span><b>${esc(s.query)}</b> · ${s.sites} site${s.sites === 1 ? '' : 's'}</span><small>${s.best ? `best ${rs(s.best.rate)}/${esc(s.best.per.replace(/^100 /, '100'))} ${esc(label(s.best.site))} · ${esc(dmy(s.best.date))}` : esc(ddmmyy(s.seenAt))}</small></div>`).join('') || '<div class="muted">No saved item matches</div>';
+  // Catalogue products with no saved price yet (saved === false) say so; a
+  // non-obvious match ("arhar", "panner") carries a short muted hint.
+  $('sug').innerHTML = sugItems.map((s, i) => {
+    const left = `<b>${esc(s.query)}</b>${s.saved === false ? '' : ` · ${s.sites} site${s.sites === 1 ? '' : 's'}`}${s.hint ? ` <span class="hint">${esc(s.hint)}</span>` : ''}`;
+    const right = s.saved === false ? 'no saved price yet'
+      : (s.best ? `best ${rs(s.best.rate)}/${esc(s.best.per.replace(/^100 /, '100'))} ${esc(label(s.best.site))} · ${esc(dmy(s.best.date))}` : esc(ddmmyy(s.seenAt)));
+    return `<div role="option" data-i="${i}"><span>${left}</span><small>${right}</small></div>`;
+  }).join('') || '<div class="muted">No item matches</div>';
   $('sug').hidden = false; $('q').setAttribute('aria-expanded', 'true');
 }
 $('q').addEventListener('input', () => { clearTimeout(sugTimer); sugTimer = setTimeout(fetchSug, 150); });

@@ -410,8 +410,11 @@ export async function callTool(name, args = {}, { client, sleep = (ms) => new Pr
       if (res.status !== 200) return fail(errorOf(res, 'Suggest failed'));
       if (!res.data?.length) return { content: [text(`No saved items match "${t}".`)] };
       const rows = res.data.map((s) =>
-        `- ${s.query} (${s.sites} site${s.sites === 1 ? '' : 's'}, saved ${day(s.seenAt)})` +
-        (s.best ? `: best ${s.best.site} ${rupees(s.best.rate)} per ${s.best.per}` : ''),
+        (s.saved === false
+          ? `- ${s.query} (no saved price yet)`
+          : `- ${s.query} (${s.sites} site${s.sites === 1 ? '' : 's'}, saved ${day(s.seenAt)})` +
+            (s.best ? `: best ${s.best.site} ${rupees(s.best.rate)} per ${s.best.per}` : '')) +
+        (s.hint ? ` · ${s.hint}` : ''),
       );
       return { content: [text(rows.join('\n')), jsonBlock(res.data)] };
     }

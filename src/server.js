@@ -269,8 +269,9 @@ export function startServer({
         if (!q) return json(res, 400, { error: 'Pass ?q=<item>' });
         if (!store?.lookup) return json(res, 404, { error: 'No saved prices yet.' });
         let found = store.lookup(q);
-        // "onion" -> the closest saved item containing it.
-        const options = store.suggest(q, 6);
+        // "onion" -> the closest saved item containing it. Suggestions now include
+        // catalogue products with no saved price (saved: false): never a fallback here.
+        const options = store.suggest(q, 6).filter((o) => o.saved !== false);
         if (!found && options.length) found = store.lookup(options[0].query);
         if (!found) return json(res, 404, { error: `No saved price for "${q}" yet. Run it once with Get fresh prices.`, options: [] });
         return json(res, 200, { ...found, options: options.filter((o) => o.query !== found.query) });
