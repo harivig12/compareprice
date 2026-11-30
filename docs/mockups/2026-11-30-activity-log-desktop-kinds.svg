@@ -1,0 +1,454 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="1000" viewBox="0 0 1280 1000" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="mock-title mock-desc" xml:space="preserve">
+<title id="mock-title">Jhola mockup: Activity rows opened, one per kind of run</title>
+<desc id="mock-desc">Opened Activity rows for an offers check, a scheduled daily-check, a scheduled add, AI checks, sweep skips and a manual run, each listing what it checked with an icon and a word.</desc>
+<style>text{white-space:pre;font-kerning:normal}.n{font-variant-numeric:tabular-nums}</style>
+<defs>
+<filter id="sh" x="-6%" y="-12%" width="112%" height="140%">
+<feDropShadow dx="0" dy="8" stdDeviation="11" flood-color="#0B1B14" flood-opacity="0.08"/>
+</filter>
+<filter id="shl" x="-10%" y="-10%" width="120%" height="125%">
+<feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#0B1B14" flood-opacity="0.18"/>
+</filter>
+<symbol id="bag" viewBox="0 0 512 512">
+<rect width="512" height="512" rx="116" fill="#14532d"/>
+<path d="M188 192 q0-80 68-80 q68 0 68 80" fill="none" stroke="#fde68a" stroke-width="26" stroke-linecap="round"/>
+<path d="M128 196 h256 l-26 224 q-3 26-29 26 H183 q-26 0-29-26 z" fill="#f59e0b"/>
+<rect x="190" y="298" width="32" height="96" rx="9" fill="#14532d"/>
+<rect x="240" y="258" width="32" height="136" rx="9" fill="#14532d" opacity="0.55"/>
+<rect x="290" y="330" width="32" height="64" rx="9" fill="#fde68a"/>
+</symbol>
+<radialGradient id="mg1">
+<stop offset="0" stop-color="#BFF0D4" stop-opacity="1"/>
+<stop offset="1" stop-color="#BFF0D4" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="mg2">
+<stop offset="0" stop-color="#FFD9C2" stop-opacity="1"/>
+<stop offset="1" stop-color="#FFD9C2" stop-opacity="0"/>
+</radialGradient>
+<radialGradient id="mg3">
+<stop offset="0" stop-color="#DCD3FF" stop-opacity="1"/>
+<stop offset="1" stop-color="#DCD3FF" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect x="0" y="0" width="1280" height="1000" rx="0" fill="#F4F7F2"/>
+<ellipse cx="102.4" cy="60" rx="460.8" ry="300" fill="url(#mg1)"/>
+<ellipse cx="1228.8" cy="100" rx="345.6" ry="270" fill="url(#mg2)"/>
+<ellipse cx="960" cy="1000" rx="460.8" ry="360" fill="url(#mg3)"/>
+<text x="24" y="40" font-size="22" font-weight="800" fill="#0B1B14">Activity · what opening a row shows, for each kind of run</text>
+<text x="24" y="64" font-size="13.5" fill="#3E5148">Same rows as the list sheet, opened. Real runs from the service (30 Nov unless a date is shown). “new” marks data nothing records yet.</text>
+<text x="24" y="92" font-size="12.5" font-weight="700" fill="#5C6E65">Each check:</text>
+<g class="ic" aria-hidden="true">
+<circle cx="113.203125" cy="88" r="7" fill="#0E7A4B"/>
+<path d="M110 88.1 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="126.2" y="92.5" font-size="12.5" font-weight="700" fill="#06492C">Done</text>
+<g class="ic" aria-hidden="true">
+<circle cx="181.796875" cy="88" r="7" fill="#B42318"/>
+<path d="M179.3 85.5 L184.3 90.5 M184.3 85.5 L179.3 90.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="194.8" y="92.5" font-size="12.5" font-weight="700" fill="#9F1D14">Failed</text>
+<g class="ic" aria-hidden="true">
+<circle cx="255.140625" cy="88.8" r="5.6" fill="#FFF3E3" stroke="#9A4A06" stroke-width="1.5"/>
+<path d="M253 81.6 h4.2" stroke="#9A4A06" stroke-width="1.7" stroke-linecap="round"/>
+<path d="M259.5 83.7 l1.5 -1.5" stroke="#9A4A06" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M255.140625 88.8 V85.5 M255.140625 88.8 L257.4 90.2" stroke="#9A4A06" stroke-width="1.4" stroke-linecap="round"/>
+</g>
+<text x="268.1" y="92.5" font-size="12.5" font-weight="700" fill="#9A4A06">Retried</text>
+<g class="ic" aria-hidden="true">
+<circle cx="337" cy="88" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M334.2 88 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="350" y="92.5" font-size="12.5" font-weight="700" fill="#3E5148">Skipped</text>
+<g class="ic" aria-hidden="true">
+<circle cx="422.578125" cy="88" r="7" fill="#5B3FBF"/>
+<path d="M420.3 91.5 V84.6 h4.6 l-1.1 1.7 l1.1 1.7 h-4.6" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<text x="435.6" y="92.5" font-size="12.5" font-weight="700" fill="#5B3FBF">Flagged (AI found a wrong match)</text>
+<text x="673.5" y="92" font-size="12.5" font-weight="700" fill="#5C6E65">Each row:</text>
+<g class="ic" aria-hidden="true">
+<circle cx="750.109375" cy="88" r="7" fill="#0E7A4B"/>
+<path d="M746.9 88.1 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="763.1" y="92.5" font-size="12.5" font-weight="700" fill="#06492C">Done</text>
+<g class="ic" aria-hidden="true">
+<path d="M818.703125 81 L826.3 94 L811.1 94 Z" fill="#9A4A06" stroke="#9A4A06" stroke-width="1.7" stroke-linejoin="round"/>
+<path d="M818.703125 85.3 V89.5" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+<circle cx="818.703125" cy="91.9" r="0.9" fill="#fff"/>
+</g>
+<text x="831.7" y="92.5" font-size="12.5" font-weight="700" fill="#9A4A06">Partly</text>
+<g class="ic" aria-hidden="true">
+<circle cx="892.140625" cy="88" r="7" fill="#B42318"/>
+<path d="M889.6 85.5 L894.7 90.5 M894.7 85.5 L889.6 90.5" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="905.1" y="92.5" font-size="12.5" font-weight="700" fill="#9F1D14">Failed</text>
+<g class="ic" aria-hidden="true">
+<circle cx="965.484375" cy="88" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M962.7 88 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="978.5" y="92.5" font-size="12.5" font-weight="700" fill="#3E5148">Skipped</text>
+<rect x="16" y="108" width="616" height="279" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="32" y="134" font-size="14" font-weight="800" fill="#0B1B14" class="n">18:00</text>
+<rect x="78" y="119" width="51.8" height="20" rx="10" fill="#FFF3E3"/>
+<text x="86" y="133.1" font-size="11.5" font-weight="700" fill="#9A4A06" data-box="78,119,51.8,20">Offers</text>
+<text x="139.8" y="134" font-size="13" font-weight="700" fill="#0B1B14">Offer check #786</text>
+<text x="258.9" y="134" font-size="12.5" fill="#3E5148" class="n">4 min 28 s</text>
+<g class="ic" aria-hidden="true">
+<path d="M541.5625 121.5 L549.7 135.5 L533.5 135.5 Z" fill="#9A4A06" stroke="#9A4A06" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M541.5625 126.2 V130.7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="541.5625" cy="133.2" r="1" fill="#fff"/>
+</g>
+<text x="555.1" y="133.7" font-size="13" font-weight="700" fill="#9A4A06">Partly</text>
+<path d="M605 131.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="32" y="156" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">Waited 4 min 54 s behind sweep #785 · 5 accounts on 4 sites · Zepto not read · 1 signed out</tspan></text>
+<path d="M32 170 H616" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="185.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 185.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="190" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="190" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart · Main</tspan><tspan font-weight="400" fill="#3E5148">  36 cart coupons (1 item in an empty cart, cleared) · feed empty</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="207.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 207.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="212" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="212" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart · second account</tspan><tspan font-weight="400" fill="#3E5148">  feed: 20 products checked, none at 80%+ off</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="229.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 229.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="234" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="234" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Milkbasket · Main</tspan><tspan font-weight="400" fill="#3E5148">  58 flash deals at 80%+ off (43 feed rows plus today’s catalogue)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="251.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 251.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="256" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="256" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Milkbasket · second account</tspan><tspan font-weight="400" fill="#3E5148">  not signed in; sign in again from “Sign in…”</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="273.75" r="7" fill="#B42318"/>
+<path d="M36.5 271.2 L41.5 276.3 M41.5 271.2 L36.5 276.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="278" font-size="12" font-weight="700" fill="#9F1D14">Failed</text>
+<text x="116" y="278" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Zepto · Main</tspan><tspan font-weight="400" fill="#3E5148">  coupons and payment offers not read: “the page holds no cart id (is</tspan></text>
+<text x="116" y="295" font-size="12.5" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">the account still signed in?)”</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="312.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 312.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="317" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="317" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">BigBasket</tspan><tspan font-weight="400" fill="#3E5148">  259 storefront offers from 340 products · 2 storefronts gone (no title)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="334.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 334.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="339" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="339" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">AI labels #789</tspan><tspan font-weight="400" fill="#3E5148">  29 product titles labelled in 1 call · 13 of 50 calls used today</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="356.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 356.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="361" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="361" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">AI offer rules #788</tspan><tspan font-weight="400" fill="#3E5148">  nothing new to read, no AI call</tspan></text>
+<rect x="16" y="399" width="616" height="218" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="32" y="425" font-size="14" font-weight="800" fill="#0B1B14" class="n">12:05</text>
+<rect x="78" y="410" width="99.5" height="20" rx="10" fill="#E0F4F1"/>
+<text x="86" y="424.1" font-size="11.5" font-weight="700" fill="#0F5C55" data-box="78,410,99.5,20">Scheduled add</text>
+<text x="187.5" y="425" font-size="13" font-weight="700" fill="#0B1B14">Milkbasket · second account #730</text>
+<text x="415.3" y="425" font-size="12.5" fill="#3E5148" class="n">under 1 s</text>
+<g class="ic" aria-hidden="true">
+<circle cx="512.625" cy="420" r="7.5" fill="#B42318"/>
+<path d="M509.9 417.3 L515.3 422.7 M515.3 417.3 L509.9 422.7" stroke="#fff" stroke-width="2" stroke-linecap="round"/>
+</g>
+<text x="526.1" y="424.7" font-size="13" font-weight="700" fill="#9F1D14">Not added</text>
+<path d="M605 422.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="32" y="447" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">Aavin Premium Full Cream Milk (Pouch) 500 ml × 2 · not added, nothing changed</tspan></text>
+<path d="M32 461 H616" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="476.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 476.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="481" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="481" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Limits</tspan><tspan font-weight="400" fill="#3E5148">  2 of at most 5 per item · ₹60 of ₹300 a day</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="498.75" r="7" fill="#B42318"/>
+<path d="M36.5 496.2 L41.5 501.3 M41.5 496.2 L36.5 501.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="503" font-size="12" font-weight="700" fill="#9F1D14">Failed</text>
+<text x="116" y="503" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Read the basket</tspan><tspan font-weight="400" fill="#3E5148">  not signed in: sign in again from “Sign in…”; nothing added</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="520.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 520.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="525" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="525" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Set the quantity to 2</tspan><tspan font-weight="400" fill="#3E5148">  not reached</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="542.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 542.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="547" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="547" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Order, payment, coupon</tspan><tspan font-weight="400" fill="#3E5148">  never: a scheduled add stops at the basket</tspan></text>
+<text x="32" y="573" font-size="12.5" fill="#3E5148">Next: tomorrow 12:05. A missed time is never run late.</text>
+<rect x="32" y="580" width="584" height="26" rx="8" fill="#E6F6EE"/>
+<text x="42" y="597" font-size="12" font-weight="700" fill="#06492C">When it works:</text>
+<g class="ic" aria-hidden="true">
+<circle cx="148.046875" cy="593" r="6.5" fill="#0E7A4B"/>
+<path d="M145.1 593.1 l2 2.1 l4.2 -4.4" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="160.5" y="597.3" font-size="12" font-weight="700" fill="#06492C">In basket</text>
+<text x="224.8" y="597" font-size="12" fill="#06492C">2 × Aavin milk 500 ml (was 0) · stopped at the basket</text>
+<rect x="648" y="108" width="616" height="280" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="664" y="134" font-size="14" font-weight="800" fill="#0B1B14" class="n">10:00</text>
+<rect x="710" y="119" width="67.8" height="20" rx="10" fill="#E6F6EE"/>
+<text x="718" y="133.1" font-size="11.5" font-weight="700" fill="#06492C" data-box="710,119,67.8,20">Schedule</text>
+<text x="787.8" y="134" font-size="13" font-weight="700" fill="#0B1B14">daily-check #712</text>
+<text x="905.1" y="134" font-size="12.5" fill="#3E5148" class="n">4 min 40 s</text>
+<g class="ic" aria-hidden="true">
+<circle cx="1178.59375" cy="129" r="7.5" fill="#0E7A4B"/>
+<path d="M1175.1 129.2 l2.3 2.4 l4.8 -5.1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="1192.1" y="133.7" font-size="13" font-weight="700" fill="#06492C">Done</text>
+<path d="M1237 131.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="664" y="156" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">Waited 3 min 6 s behind sweep #711 · 2 products × 4 sites · 8/8 found · Milkbasket cheapest</tspan></text>
+<text x="664" y="174" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">₹820, ₹231 less than BigBasket · 8 prices saved</tspan></text>
+<path d="M664 188 H1248" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="203.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 203.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="208" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="208" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Milkbasket · Main</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹820, cheapest</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="225.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M668.2 225.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="684" y="230" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="748" y="230" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Milkbasket · second account</tspan><tspan font-weight="400" fill="#3E5148">  not signed in</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="247.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 247.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="252" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="252" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">BigBasket</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹1,051</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="269.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 269.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="274" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="274" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Zepto · Main</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹1,473</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="291.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 291.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="296" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="296" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart · Main and second account</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found on both · ₹1,816</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="313.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 313.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="318" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="318" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Deals, 80%+ off</tspan><tspan font-weight="400" fill="#3E5148">  none in this run</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="335.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M668.2 335.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="684" y="340" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="748" y="340" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Cheaper other brands</tspan><tspan font-weight="400" fill="#3E5148">  no line names a brand (Cashew, Pista)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="357.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 357.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="362" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="362" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">AI same-product check #713</tspan><tspan font-weight="400" fill="#3E5148">  nothing borderline, no AI call</tspan></text>
+<rect x="648" y="400" width="616" height="318" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="664" y="426" font-size="14" font-weight="800" fill="#0B1B14" class="n">18:16</text>
+<rect x="710" y="411" width="53.1" height="20" rx="10" fill="#EEF2EF"/>
+<text x="718" y="425.1" font-size="11.5" font-weight="700" fill="#334155" data-box="710,411,53.1,20">Sweep</text>
+<text x="773.1" y="426" font-size="13" font-weight="700" fill="#0B1B14">Not started</text>
+<rect x="858.2" y="412" width="36.9" height="18" rx="9" fill="#EAF0FF" stroke="#1D4ED8" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="865.2" y="425" font-size="11" font-weight="700" fill="#1D4ED8" data-box="858.2,412,36.9,18">new</text>
+<g class="ic" aria-hidden="true">
+<circle cx="1160.9375" cy="421" r="6.6" fill="#fff" stroke="#5C6E65" stroke-width="1.7"/>
+<path d="M1157.9 421 h6" stroke="#5C6E65" stroke-width="2" stroke-linecap="round"/>
+</g>
+<text x="1174.4" y="425.7" font-size="13" font-weight="700" fill="#3E5148">Skipped</text>
+<path d="M1237 423.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="664" y="448" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">The PC is busy (load 0.88 per core, limit 0.6) · looks again at 18:24 · what it checked before</tspan></text>
+<text x="664" y="466" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">starting:</tspan></text>
+<path d="M664 480 H1248" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="495.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 495.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="500" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="500" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Switched on</tspan><tspan font-weight="400" fill="#3E5148">  Settings → Sweep</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="517.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 517.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="522" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="522" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Sweep hours</tspan><tspan font-weight="400" fill="#3E5148">  any time (no hours set)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="539.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 539.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="544" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="544" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Runs today</tspan><tspan font-weight="400" fill="#3E5148">  82 of at most 100</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="561.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 561.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="566" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="566" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Queue</tspan><tspan font-weight="400" fill="#3E5148">  nothing running or waiting</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="583.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 583.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="588" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="588" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Disk</tspan><tspan font-weight="400" fill="#3E5148">  37 GB free (needs 3 GB)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="605.75" r="7" fill="#B42318"/>
+<path d="M668.5 603.2 L673.5 608.3 M673.5 603.2 L668.5 608.3" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="684" y="610" font-size="12" font-weight="700" fill="#9F1D14">Failed</text>
+<text x="748" y="610" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">PC load</tspan><tspan font-weight="400" fill="#3E5148">  0.88 per core, above the 0.6 limit: not started, nothing searched</tspan></text>
+<path d="M664 630 H1248" stroke="#D9E4DD" stroke-width="1"/>
+<text x="664" y="652" font-size="12" font-weight="700" fill="#5C6E65">29 Nov</text>
+<text x="710.6" y="652" font-size="13" font-weight="800" fill="#0B1B14" class="n">23:40</text>
+<rect x="752.1" y="637.5" width="51.5" height="20" rx="10" fill="#EEF2EF"/>
+<text x="760.1" y="651.5" font-size="11" font-weight="700" fill="#334155" data-box="752.1,637.5,51.5,20">Sweep</text>
+<text x="811.5" y="652" font-size="12.5" fill="#3E5148">low disk (2.4 GB free, needs 3 GB) · looks again at 23:55</text>
+<g class="ic" aria-hidden="true">
+<circle cx="1163.421875" cy="647.5" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M1160.6 647.5 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="1176.4" y="652" font-size="12.5" font-weight="700" fill="#3E5148">Skipped</text>
+<path d="M1237.5 645.25 l4.5 4.5 l4.5 -4.5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="664" y="676" font-size="12" font-weight="700" fill="#5C6E65">29 Nov</text>
+<text x="710.6" y="676" font-size="13" font-weight="800" fill="#0B1B14" class="n">23:58</text>
+<rect x="752.1" y="661.5" width="51.5" height="20" rx="10" fill="#EEF2EF"/>
+<text x="760.1" y="675.5" font-size="11" font-weight="700" fill="#334155" data-box="752.1,661.5,51.5,20">Sweep</text>
+<text x="811.5" y="676" font-size="12.5" fill="#3E5148">outside sweep hours (next 00:30)</text>
+<g class="ic" aria-hidden="true">
+<circle cx="1163.421875" cy="671.5" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M1160.6 671.5 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="1176.4" y="676" font-size="12.5" font-weight="700" fill="#3E5148">Skipped</text>
+<path d="M1237.5 669.25 l4.5 4.5 l4.5 -4.5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="664" y="700" font-size="12" fill="#0B1B14"><tspan font-weight="400" fill="#5C6E65">Only reasons that hold a sweep back get a row; waiting 1–3 min behind another job does not.</tspan></text>
+<rect x="16" y="629" width="616" height="165" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="32" y="655" font-size="14" font-weight="800" fill="#0B1B14" class="n">15:40</text>
+<rect x="78" y="640" width="28.4" height="20" rx="10" fill="#F0EBFF"/>
+<text x="86" y="654.1" font-size="11.5" font-weight="700" fill="#5B3FBF" data-box="78,640,28.4,20">AI</text>
+<text x="116.5" y="655" font-size="13" font-weight="700" fill="#0B1B14">Same-product check #764 · after sweep #763</text>
+<text x="413.5" y="655" font-size="12.5" fill="#3E5148" class="n">0.5 s</text>
+<g class="ic" aria-hidden="true">
+<circle cx="546.59375" cy="650" r="7.5" fill="#0E7A4B"/>
+<path d="M543.1 650.2 l2.3 2.4 l4.8 -5.1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="560.1" y="654.7" font-size="13" font-weight="700" fill="#06492C">Done</text>
+<path d="M605 652.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<path d="M32 671 H616" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="686.75" r="7" fill="#0E7A4B"/>
+<path d="M35.8 686.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="52" y="691" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="116" y="691" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Asked</tspan><tspan font-weight="400" fill="#3E5148">  1 borderline match, in 1 AI call (only the two titles are sent)</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="708.75" r="7" fill="#5B3FBF"/>
+<path d="M36.8 712.3 V705.4 h4.6 l-1.1 1.7 l1.1 1.7 h-4.6" fill="#fff" stroke="#fff" stroke-width="1" stroke-linejoin="round"/>
+</g>
+<text x="52" y="713" font-size="12" font-weight="700" fill="#5B3FBF">Flagged</text>
+<text x="116" y="713" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">milk powder at Instamart</tspan><tspan font-weight="400" fill="#3E5148">  “Aavin Delite Milk 500 ml x 2” is not the same product:</tspan></text>
+<text x="116" y="730" font-size="12.5" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">demoted and marked ? on Compare; ✓ keep overrides it</tspan></text>
+<path d="M32 750 H616" stroke="#D9E4DD" stroke-width="1"/>
+<text x="32" y="772" font-size="13" font-weight="800" fill="#0B1B14" class="n">18:09</text>
+<rect x="73.5" y="757.5" width="27.9" height="20" rx="10" fill="#F0EBFF"/>
+<text x="81.5" y="771.5" font-size="11" font-weight="700" fill="#5B3FBF" data-box="73.5,757.5,27.9,20">AI</text>
+<text x="109.3" y="772" font-size="12.5" font-weight="700" fill="#0B1B14">AI labels #789</text>
+<text x="203.5" y="772" font-size="12.5" fill="#3E5148">29 titles labelled in 1 call · 13 of 50 calls today</text>
+<g class="ic" aria-hidden="true">
+<circle cx="548.40625" cy="767.5" r="7" fill="#0E7A4B"/>
+<path d="M545.2 767.6 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="561.4" y="772" font-size="12.5" font-weight="700" fill="#06492C">Done</text>
+<path d="M605.5 765.25 l4.5 4.5 l4.5 -4.5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<rect x="16" y="806" width="616" height="110" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="32" y="832" font-size="14" font-weight="800" fill="#0B1B14" class="n">17:33</text>
+<rect x="78" y="817" width="53.1" height="20" rx="10" fill="#EEF2EF"/>
+<text x="86" y="831.1" font-size="11.5" font-weight="700" fill="#334155" data-box="78,817,53.1,20">Sweep</text>
+<text x="141.1" y="832" font-size="13" font-weight="700" fill="#0B1B14">Sweep #781 · 14/16 found</text>
+<text x="314.4" y="832" font-size="12.5" fill="#3E5148" class="n">1 min 19 s</text>
+<g class="ic" aria-hidden="true">
+<path d="M541.5625 819.5 L549.7 833.5 L533.5 833.5 Z" fill="#9A4A06" stroke="#9A4A06" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M541.5625 824.2 V828.7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
+<circle cx="541.5625" cy="831.2" r="1" fill="#fff"/>
+</g>
+<text x="555.1" y="831.7" font-size="13" font-weight="700" fill="#9A4A06">Partly</text>
+<path d="M605 829.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<path d="M32 848 H616" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="863.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 863.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="868" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="868" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart · Main</tspan><tspan font-weight="400" fill="#3E5148">  resting until 17:39 after “rate limited (statusCode 429 in body)”</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="39" cy="885.75" r="6.2" fill="#fff" stroke="#5C6E65" stroke-width="1.5"/>
+<path d="M36.2 885.75 h5.6" stroke="#5C6E65" stroke-width="1.8" stroke-linecap="round"/>
+</g>
+<text x="52" y="890" font-size="12" font-weight="700" fill="#3E5148">Skipped</text>
+<text x="116" y="890" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart · second account</tspan><tspan font-weight="400" fill="#3E5148">  same rest · floor cleaner skipped after peanuts</tspan></text>
+<rect x="648" y="730" width="616" height="243" rx="16" fill="#FFFFFF" fill-opacity="0.92" stroke="#D9E4DD" stroke-width="1" filter="url(#sh)"/>
+<text x="664" y="756" font-size="12.5" font-weight="700" fill="#5C6E65">Fri 20 Nov</text>
+<text x="733.9" y="756" font-size="14" font-weight="800" fill="#0B1B14" class="n">11:30</text>
+<rect x="780" y="741" width="59.4" height="20" rx="10" fill="#EAF0FF"/>
+<text x="788" y="755.1" font-size="11.5" font-weight="700" fill="#1D4ED8" data-box="780,741,59.4,20">Manual</text>
+<text x="849.3" y="756" font-size="13" font-weight="700" fill="#0B1B14">Get fresh prices #68</text>
+<text x="987.8" y="756" font-size="12.5" fill="#3E5148" class="n">46 s</text>
+<g class="ic" aria-hidden="true">
+<circle cx="1178.59375" cy="751" r="7.5" fill="#0E7A4B"/>
+<path d="M1175.1 751.2 l2.3 2.4 l4.8 -5.1" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="1192.1" y="755.7" font-size="13" font-weight="700" fill="#06492C">Done</text>
+<path d="M1237 753.5 l5 -5 l5 5" fill="none" stroke="#3E5148" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ic"/>
+<text x="664" y="778" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">2 products × 3 sites · 6/6 found · KPN Fresh cheapest ₹324 · 2 cheaper other-brand hints · 6</tspan></text>
+<text x="664" y="796" font-size="13" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">prices saved</tspan></text>
+<path d="M664 810 H1248" stroke="#D9E4DD" stroke-width="1"/>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="825.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 825.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="830" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="830" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">KPN Fresh</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹324, cheapest</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="847.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 847.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="852" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="852" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Zepto</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹352</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="869.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 869.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="874" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="874" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Instamart</tspan><tspan font-weight="400" fill="#3E5148">  2/2 found · ₹361</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="891.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 891.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="896" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="896" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Cheaper other brands</tspan><tspan font-weight="400" fill="#3E5148">  tata salt 1kg: Annapurna ₹18 at Zepto (Tata ₹22), Aashirvaad</tspan></text>
+<text x="748" y="913" font-size="12.5" fill="#0B1B14"><tspan font-weight="400" fill="#3E5148">₹18 at Instamart (Tata ₹21); totals stay on your brand</tspan></text>
+<g class="ic" aria-hidden="true">
+<circle cx="671" cy="930.75" r="7" fill="#0E7A4B"/>
+<path d="M667.8 930.9 l2.1 2.2 l4.5 -4.8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="684" y="935" font-size="12" font-weight="700" fill="#06492C">Done</text>
+<text x="748" y="935" font-size="12.5" fill="#0B1B14"><tspan font-weight="700">Deals, 80%+ off</tspan><tspan font-weight="400" fill="#3E5148">  none in this run</tspan></text>
+<rect x="664" y="946" width="36.9" height="18" rx="9" fill="#EAF0FF" stroke="#1D4ED8" stroke-width="1" stroke-dasharray="3 2"/>
+<text x="671" y="959" font-size="11" font-weight="700" fill="#1D4ED8" data-box="664,946,36.9,18">new</text>
+<text x="708.9" y="959" font-size="12" fill="#0B1B14"><tspan font-weight="400" fill="#5C6E65">Which button started it: today the job only says “manual”.</tspan></text>
+</svg>
